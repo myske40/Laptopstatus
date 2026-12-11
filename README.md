@@ -69,7 +69,7 @@ Unduh versi terbaru di halaman **Releases**:
 
 **https://github.com/myske40/Laptopstatus/releases/latest**
 
-Rilis ini membawa Android **1.18.28** serta aplikasi dan installer Windows **2.11.69**. Host Linux tetap **0.1.0**. Fitur dan batas tiap platform dijelaskan di bawah; riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+Rilis terbaru yang dipublikasikan adalah **v1.18.29**: Android **1.18.28**, aplikasi Windows **2.11.69**, installer Windows **2.11.69**, dan host Linux **0.1.0**. Branch `main` juga memuat perubahan setelah rilis ini, termasuk deteksi Tailscale yang lebih menyeluruh pada installer dan pencatatan aktivitas panggilan di riwayat Android. Commit pada `main` belum tentu sudah masuk ke paket rilis. Lihat [CHANGELOG.md](CHANGELOG.md) dan riwayat commit untuk detail.
 
 | Berkas | Keterangan |
 |---|---|
@@ -231,11 +231,11 @@ Tabel berikut merangkum nomor versi yang dapat ditemukan dari metadata source, s
 
 | Platform | Versi yang tercatat dari awal sampai terbaru | Status berdasarkan bukti yang tersedia |
 |---|---|---|
-| Android | `1.18.1`–`1.18.3`, `1.18.10`, `1.18.12`–`1.18.15`, `1.18.18`, `1.18.19`, `1.18.22`, `1.18.24` | Skrip build lama menyebut `.1`–`.3`, tetapi tidak membuktikan hasilnya berhasil atau dipublikasikan. `.10` ada pada prerelease awal; `.12`–`.15`, `.19`, `.22`, dan `.24` memiliki aset APK di rilis publik; `.18` disebut eksplisit sebagai build uji. `.4`–`.9`, `.11`, `.16`–`.17`, `.20`–`.21`, dan `.23` tidak memiliki aset APK terverifikasi pada daftar rilis yang diperiksa. |
-| Windows | `2.11.13`–`2.11.15`, `2.11.20`–`2.11.23`, `2.11.26`, `2.11.30`–`2.11.31`, `2.11.38`, `2.11.40`, `2.11.60`–`2.11.64` | Skrip build lama menyebut `.13`–`.15`, tanpa bukti aset rilis. `.20` ada pada prerelease awal; `.21`–`.23`, `.30`–`.31`, `.38`, `.40`, dan `.60` memiliki aset aplikasi/portable pada rilis publik; `.26` dicatat sebagai build uji. Berkas Setup lokal di `D:\LaptopStatus-Setup-2.11.61.exe` sampai `.64.exe` membuktikan paket lokal untuk `.61`–`.64`; hanya `.64` terlihat sebagai aset rilis publik. Lompatan rilis Windows meliputi `.23` → `.30`, `.31` → `.38`, `.40` → `.60`, dan `.60` → `.64`; kegagalan build atau penghapusan aset tidak dapat disimpulkan dari nomor yang kosong. |
+| Android | `1.18.1`–`1.18.3`, `1.18.10`, `1.18.12`–`1.18.15`, `1.18.18`, `1.18.19`, `1.18.22`, `1.18.24`, `1.18.28` | Skrip build lama menyebut `.1`–`.3`, tetapi tidak membuktikan hasilnya berhasil atau dipublikasikan. `.10` ada pada prerelease awal; `.12`–`.15`, `.19`, `.22`, `.24`, dan `.28` memiliki aset APK di rilis publik; `.18` disebut eksplisit sebagai build uji. Versi `.28` adalah Android terbaru pada rilis v1.18.29. |
+| Windows | `2.11.13`–`2.11.15`, `2.11.20`–`2.11.23`, `2.11.26`, `2.11.30`–`2.11.31`, `2.11.38`, `2.11.40`, `2.11.60`–`2.11.64`, `2.11.69` | Skrip build lama menyebut `.13`–`.15`, tanpa bukti aset rilis. `.20` ada pada prerelease awal; `.21`–`.23`, `.30`–`.31`, `.38`, `.40`, dan `.60` memiliki aset aplikasi/portable pada rilis publik; `.26` dicatat sebagai build uji. Berkas Setup lokal di `D:\LaptopStatus-Setup-2.11.61.exe` sampai `.64.exe` membuktikan paket lokal untuk `.61`–`.64`. Versi `.69` adalah aplikasi dan installer Windows pada rilis publik v1.18.29. |
 | Linux host | `0.1.0` | Versi awal host Linux; paket source tercantum dalam aset rilis publik mulai v1.18.12 dan pada rilis berikutnya. Tidak ada versi Linux lain yang tercatat sampai versi terbaru README ini. |
 
-Pada berkas proyek saat ini, Android menetapkan `versionName 1.18.24` dan `versionCode 72` di `LaptopStatus-AndroidApp/app/build.gradle.kts`; Windows menetapkan `2.11.64` di `LaptopStatus-Version.props`, yang dipakai aplikasi Windows dan installer. Source Linux tidak menyimpan konstanta versi terpisah; `0.1.0` tercantum pada nama paket dan catatan rilis. Folder build di drive D juga berisi paket Windows `2.11.60` di `D:\LaptopStatusBuildTools\LaptopStatus-v1.18.23` dan aset/build lokal yang lebih baru di `D:\LaptopStatusTaskTemp\release-assets`.
+Berkas proyek pada branch `main` saat pemeriksaan menetapkan Android `versionName 1.18.28` dan `versionCode 76` di `LaptopStatus-AndroidApp/app/build.gradle.kts`; Windows menetapkan `2.11.69` di `LaptopStatus-Version.props`, yang dipakai aplikasi Windows dan installer. Source Linux tidak menyimpan konstanta versi terpisah; `0.1.0` tercantum pada nama paket dan catatan rilis.
 
 Untuk installer, skrip build lama menyebut versi `2.12.4`–`2.12.6`, sedangkan changelog/aset rilis kemudian memakai rangkaian `2.13.1`–`2.13.28`, lalu `2.11.60`–`2.11.64`. Ini menunjukkan nomor installer pernah mengikuti pola yang berbeda dan kemudian disamakan dengan versi Windows; nomor dalam skrip lama sendiri tidak membuktikan publikasi.
 
@@ -321,7 +321,7 @@ Get the latest version from the **Releases** page:
 
 **https://github.com/myske40/Laptopstatus/releases/latest**
 
-This README describes the `main` branch. The Android connection-flow fix after tag v1.18.24 is documented in [CHANGELOG.md](CHANGELOG.md); the v1.18.24 APK assets on the Releases page were built before that fix.
+This README describes the `main` branch. The latest published release is **v1.18.29**: Android **1.18.28**, Windows app **2.11.69**, Windows installer **2.11.69**, and Linux host **0.1.0**. The `main` branch also contains changes made after this release, including more complete Tailscale detection in the installer and Android call-activity history. Commits on `main` are not necessarily included in published binaries. See [CHANGELOG.md](CHANGELOG.md) and the commit history for details.
 
 | File | Description |
 |---|---|
@@ -481,15 +481,15 @@ This table summarizes platform version numbers found in source metadata, build s
 
 | Platform | Recorded versions from earliest to latest | Status based on available evidence |
 |---|---|---|
-| Android | `1.18.1`–`1.18.3`, `1.18.10`, `1.18.12`–`1.18.15`, `1.18.18`, `1.18.19`, `1.18.22`, `1.18.24` | Older build scripts mention `.1`–`.3` but do not prove successful builds or publication. `.10` appears in the initial prerelease; `.12`–`.15`, `.19`, `.22`, and `.24` have APK assets in public releases; `.18` is explicitly described as a test build. `.4`–`.9`, `.11`, `.16`–`.17`, `.20`–`.21`, and `.23` have no verified APK asset in the checked release list. |
-| Windows | `2.11.13`–`2.11.15`, `2.11.20`–`2.11.23`, `2.11.26`, `2.11.30`–`2.11.31`, `2.11.38`, `2.11.40`, `2.11.60`–`2.11.64` | Older build scripts mention `.13`–`.15`, without evidence of release assets. `.20` appears in the initial prerelease; `.21`–`.23`, `.30`–`.31`, `.38`, `.40`, and `.60` have app/portable assets in public releases; `.26` is recorded as a test build. Local Setup files from `D:\LaptopStatus-Setup-2.11.61.exe` through `.64.exe` prove local packages for `.61`–`.64`; only `.64` appears as a public release asset. Windows release jumps include `.23` → `.30`, `.31` → `.38`, `.40` → `.60`, and `.60` → `.64`; missing numbers alone do not establish build failure or asset removal. |
+| Android | `1.18.1`–`1.18.3`, `1.18.10`, `1.18.12`–`1.18.15`, `1.18.18`, `1.18.19`, `1.18.22`, `1.18.24`, `1.18.28` | Older build scripts mention `.1`–`.3` but do not prove successful builds or publication. `.10` appears in the initial prerelease; `.12`–`.15`, `.19`, `.22`, `.24`, and `.28` have APK assets in public releases; `.18` is explicitly described as a test build. `.28` is the Android version in published release v1.18.29. |
+| Windows | `2.11.13`–`2.11.15`, `2.11.20`–`2.11.23`, `2.11.26`, `2.11.30`–`2.11.31`, `2.11.38`, `2.11.40`, `2.11.60`–`2.11.64`, `2.11.69` | Older build scripts mention `.13`–`.15`, without evidence of release assets. `.20` appears in the initial prerelease; `.21`–`.23`, `.30`–`.31`, `.38`, `.40`, and `.60` have app/portable assets in public releases; `.26` is recorded as a test build. Local Setup files from `D:\LaptopStatus-Setup-2.11.61.exe` through `.64.exe` prove local packages for `.61`–`.64`. `.69` is the Windows app and installer version in published release v1.18.29. |
 | Linux host | `0.1.0` | Initial Linux host version; the source package appears in public release assets starting with v1.18.12 and in subsequent releases. No other Linux version is recorded through the latest README version. |
 
-The current project files set Android to `versionName 1.18.24` and `versionCode 72` in `LaptopStatus-AndroidApp/app/build.gradle.kts`; Windows sets `2.11.64` in `LaptopStatus-Version.props`, which is shared by the Windows app and installer. Linux source has no separate version constant; `0.1.0` is recorded in package names and release notes. The D drive also contains Windows `2.11.60` packages under `D:\LaptopStatusBuildTools\LaptopStatus-v1.18.23` and newer local build assets under `D:\LaptopStatusTaskTemp\release-assets`.
+The current project files on `main` set Android to `versionName 1.18.28` and `versionCode 76` in `LaptopStatus-AndroidApp/app/build.gradle.kts`; Windows sets `2.11.69` in `LaptopStatus-Version.props`, which is shared by the Windows app and installer. Linux source has no separate version constant; `0.1.0` is recorded in package names and release notes.
 
 Older build scripts mention installer versions `2.12.4`–`2.12.6`; later changelogs/release assets use `2.13.1`–`2.13.28`, followed by `2.11.60`–`2.11.64`. This shows the installer once used a different version sequence that later aligned with Windows; the old script labels alone do not prove publication.
 
-“Not recorded” means no evidence of publication was found; it does not prove that a version was never built. “Test build” means the changelog explicitly calls it a test build, “prerelease” means GitHub marks it as a prerelease, and “published” means package assets are visible in GitHub Releases. No evidence was found to label a specific platform version as a failed build or as lost after publication. The release list and D drive folders were checked on November 10, 2026.
+“Not recorded” means no evidence of publication was found; it does not prove that a version was never built. “Test build” means the changelog explicitly calls it a test build, “prerelease” means GitHub marks it as a prerelease, and “published” means package assets are visible in GitHub Releases. No evidence was found to label a specific platform version as a failed build or as lost after publication. The release list and current repository files were checked on December 11, 2026. The local D drive folders mentioned above were checked on November 10, 2026.
 
 #### AI model provenance
 
