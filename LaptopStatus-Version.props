@@ -1,5 +1,5 @@
 <Project>
   <PropertyGroup>
-    <LaptopStatusVersion Condition="'$(LaptopStatusVersion)' == ''">2.11.68</LaptopStatusVersion>
+    <LaptopStatusVersion Condition="'$(LaptopStatusVersion)' == ''">2.11.69</LaptopStatusVersion>
   </PropertyGroup>
 </Project>

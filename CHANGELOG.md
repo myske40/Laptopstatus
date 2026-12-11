@@ -17,6 +17,22 @@ Rilis lintas Android dan Windows: Android 1.18.27, aplikasi Windows 2.11.67, dan
 - Sumber lengkap pada tag `v1.18.27`.
 # Changelog
 
+## v1.18.29 — 2026-12-11
+
+Rilis perbaikan installer Tailscale di Windows. Android 1.18.28 dan Linux 0.1.0 tidak berubah.
+
+### Diperbaiki
+
+- Installer Windows menerima MSI Tailscale resmi hingga 256 MiB (sebelumnya batas 100.000.000 byte menolak paket AMD64 terbaru yang berukuran sekitar 165 MiB).
+- Ukuran unduhan dibatasi saat streaming, termasuk ketika server tidak mengirim header Content-Length; checksum SHA-256 resmi dan verifikasi tanda tangan tetap diwajibkan.
+
+### Versi dan berkas rilis
+
+- Windows dan installer: 2.11.69.
+- Android: 1.18.28 (tidak berubah).
+- Linux host: 0.1.0 (tidak berubah).
+- Berkas rilis mencakup APK Android rilis/debug, installer dan aplikasi Windows, portable ZIP, Debug Console, serta source Linux ZIP/TAR.GZ.
+
 ## v1.18.28 — 2026-12-11
 
 Rilis perbaikan panggilan dan berbagi file lintas Android dan Windows. Android 1.18.28, Windows/installer 2.11.68; Linux tetap 0.1.0.

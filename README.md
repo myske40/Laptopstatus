@@ -2,7 +2,7 @@
 
 ![LaptopStatus — kendali laptop dari Android](assets/laptopstatus-banner.svg)
 
-![LaptopStatus 1.18.28 — perbaikan panggilan dan berbagi file](assets/laptopstatus-release-v1.18.28.svg)
+![LaptopStatus 1.18.29 — perbaikan installer Tailscale](assets/laptopstatus-release-v1.18.29.svg)
 
 ![LaptopStatus — 100% AI-generated, dibuat dengan bantuan AI](assets/laptopstatus-ai-banner.svg)
 
@@ -69,7 +69,7 @@ Unduh versi terbaru di halaman **Releases**:
 
 **https://github.com/myske40/Laptopstatus/releases/latest**
 
-Rilis ini membawa Android **1.18.28** serta aplikasi dan installer Windows **2.11.68**. Host Linux tetap **0.1.0**. Fitur dan batas tiap platform dijelaskan di bawah; riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+Rilis ini membawa Android **1.18.28** serta aplikasi dan installer Windows **2.11.69**. Host Linux tetap **0.1.0**. Fitur dan batas tiap platform dijelaskan di bawah; riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 | Berkas | Keterangan |
 |---|---|

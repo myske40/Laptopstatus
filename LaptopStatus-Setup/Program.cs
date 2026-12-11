@@ -70,6 +70,8 @@ internal static class Program
 
 internal sealed class SetupForm : Form
 {
+    private const long MaximumTailscaleInstallerBytes = 256L * 1024 * 1024;
+
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "ReleaseCapture", SetLastError = true)]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static extern bool NativeReleaseCapture();
@@ -1232,13 +1234,22 @@ internal sealed class SetupForm : Form
             if (finalUri.Scheme != Uri.UriSchemeHttps || !finalUri.Host.Equals("pkgs.tailscale.com", StringComparison.OrdinalIgnoreCase) ||
                 !Regex.IsMatch(finalUri.AbsolutePath, @"/tailscale-setup-[0-9.]+-amd64\.msi$", RegexOptions.IgnoreCase))
                 throw new InvalidDataException("Tailscale mengarahkan unduhan ke alamat yang tidak dikenal.");
-            if (response.Content.Headers.ContentLength is long size && (size < 1_000_000 || size > 100_000_000))
+            if (response.Content.Headers.ContentLength is long size && (size < 1_000_000 || size > MaximumTailscaleInstallerBytes))
                 throw new InvalidDataException("Ukuran installer Tailscale di luar batas yang diharapkan.");
 
             using (var input = response.Content.ReadAsStream())
             using (var output = new FileStream(msiPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                input.CopyTo(output);
+                var buffer = new byte[64 * 1024];
+                long downloadedBytes = 0;
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    downloadedBytes += read;
+                    if (downloadedBytes > MaximumTailscaleInstallerBytes)
+                        throw new InvalidDataException("Unduhan installer Tailscale melebihi batas 256 MiB.");
+                    output.Write(buffer, 0, read);
+                }
                 output.Flush(flushToDisk: true);
             }
 
