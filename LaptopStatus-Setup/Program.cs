@@ -1033,9 +1033,17 @@ internal sealed class SetupForm : Form
 
         var connection = CreateCard();
         AddCardLabel(connection, "Koneksi jarak jauh", 12, true);
-        _installTailscale = CreateOption("Pasang Tailscale untuk koneksi jarak jauh", true);
+        var tailscaleDetected = IsTailscaleInstalled();
+        _installTailscale = CreateOption(
+            tailscaleDetected ? "Tailscale sudah terpasang" : "Pasang Tailscale untuk koneksi jarak jauh",
+            !tailscaleDetected);
+        _installTailscale.Enabled = !tailscaleDetected;
         AddToCard(connection, _installTailscale);
-        AddCardLabel(connection, "Tailscale dilewati bila sudah terpasang. Untuk menghubungkan laptop dan Android, login dengan akun Tailscale yang sama di kedua perangkat.", 9, false, Color.FromArgb(167, 181, 197));
+        AddCardLabel(connection,
+            tailscaleDetected
+                ? "Tailscale terdeteksi di Windows. Installer akan melewati unduhan dan pemasangannya."
+                : "Jika Tailscale ditemukan sebelum pemasangan dimulai, installer akan melewati unduhan dan pemasangannya. Login dengan akun Tailscale yang sama di kedua perangkat.",
+            9, false, Color.FromArgb(167, 181, 197));
 
         var display = CreateCard();
         AddCardLabel(display, "Layar virtual spacedesk", 12, true);
@@ -1298,6 +1306,37 @@ internal sealed class SetupForm : Form
             if (!string.IsNullOrWhiteSpace(root) && File.Exists(Path.Combine(root, "Tailscale", "tailscale.exe")))
                 return true;
         }
+
+        try
+        {
+            using var service = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\Tailscale");
+            if (service is not null) return true;
+        }
+        catch { }
+
+        foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
+        foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var uninstallRoot = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+                if (uninstallRoot is null) continue;
+
+                foreach (var subKeyName in uninstallRoot.GetSubKeyNames())
+                {
+                    using var appKey = uninstallRoot.OpenSubKey(subKeyName);
+                    var displayName = appKey?.GetValue("DisplayName") as string;
+                    var displayVersion = appKey?.GetValue("DisplayVersion") as string;
+                    if (!string.IsNullOrWhiteSpace(displayName) &&
+                        displayName.Contains("Tailscale", StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrWhiteSpace(displayVersion))
+                        return true;
+                }
+            }
+            catch { }
+        }
+
         return false;
     }
 
