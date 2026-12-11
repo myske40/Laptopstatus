@@ -5631,12 +5631,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun runRamMapAction(action: String) {
         val status = findViewById<TextView>(R.id.memoryBreakdown)
-        status.text = "Menjalankan aksi memori tanpa UAC…"
+        status.text = "Menjalankan aksi memori… Jika Windows meminta izin, setujui UAC di laptop."
         dataWorker.execute {
             try {
                 val encodedAction = URLEncoder.encode(action, StandardCharsets.UTF_8.name())
                 val result = PinnedTls.withConnection(address, 8765, "/api/memory/action?action=$encodedAction", "POST", key,
-                    prefs.getString("fingerprint", "").orEmpty()) { connection ->
+                    prefs.getString("fingerprint", "").orEmpty(), readTimeoutMillis = 60_000) { connection ->
                     val body = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream)
                         ?.bufferedReader()?.use { it.readText() }.orEmpty()
                     val json = if (body.isBlank()) JSONObject() else JSONObject(body)

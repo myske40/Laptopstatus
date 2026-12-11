@@ -25,6 +25,17 @@ namespace LaptopStatus
             }
         }
 
+        public static async Task<string> ExecuteRamMapActionAsync(string action)
+        {
+            try { return await Task.Run(() => RamMapActions.Execute(action)).ConfigureAwait(false); }
+            catch (RamMapPermissionRequiredException) when (!ProcessKillHelper.IsElevated())
+            {
+                var result = await InvokeElevatedAsync("rammap", action);
+                if (!result.Success) throw new InvalidOperationException(result.Message);
+                return result.Message;
+            }
+        }
+
         public static bool TryHandleHelperArguments(string[] arguments, out int exitCode)
         {
             exitCode = 0;
@@ -49,6 +60,7 @@ namespace LaptopStatus
                 result = arguments[1] switch
                 {
                     "kill" when int.TryParse(arguments[2], out var pid) && pid > 4 => ExecuteKill(pid),
+                    "rammap" when RamMapActions.IsSupportedAction(arguments[2]) => ExecuteRamMapAction(arguments[2]),
                     _ => throw new ArgumentException("Perintah administrator tidak dikenali.")
                 };
             }
@@ -76,6 +88,8 @@ namespace LaptopStatus
             TerminateProcess(processId);
             return new HelperResult(true, "Proses berhasil dihentikan.");
         }
+
+        private static HelperResult ExecuteRamMapAction(string action) => new(true, RamMapActions.Execute(action));
 
         private static void TerminateProcess(int processId)
         {

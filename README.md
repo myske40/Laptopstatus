@@ -2,7 +2,7 @@
 
 ![LaptopStatus — kendali laptop dari Android](assets/laptopstatus-banner.svg)
 
-![LaptopStatus 1.18.27 — panggilan Android dan Windows](assets/laptopstatus-release-v1.18.27.svg)
+![LaptopStatus 1.18.28 — perbaikan panggilan dan berbagi file](assets/laptopstatus-release-v1.18.28.svg)
 
 ![LaptopStatus — 100% AI-generated, dibuat dengan bantuan AI](assets/laptopstatus-ai-banner.svg)
 
@@ -36,7 +36,7 @@ Fitur berbeda menurut host yang sedang menjalankan LaptopStatus. Aplikasi Androi
 - Panggilan suara dua arah Android ↔ Windows melalui WebRTC, dengan layar panggilan berisi status, timer, dan kontrol jawab/tolak/akhiri. Mikrofon dan koneksi jaringan yang mendukung panggilan harus tersedia.
 - Permintaan tampilan layar laptop, pratinjau langsung, layar penuh lanskap, pengiriman teks, serta tombol untuk menghentikan sesi. Secara bawaan Windows meminta persetujuan lokal; akses password LaptopStatus opsional, dibatasi percobaan, dan sesi berhenti otomatis setelah 10 menit.
 - Terminal jarak jauh PowerShell/Command Prompt Windows. Mulai dari tab **Detail → Terminal**; akses memakai password khusus layar LaptopStatus yang disimpan di Windows dan berjalan dengan hak pengguna Windows biasa. Hentikan sesi saat selesai; perintah administrator tetap mengikuti izin Windows.
-- Berbagi file dan clipboard antara Windows dan Android, dengan pemilih file/area seret-lepas di Windows.
+- Berbagi file dan clipboard antara Windows dan Android, dengan pemilih file/area seret-lepas di Windows. File yang dijatuhkan ke area berbagi masuk ke antrean transfer LaptopStatus (maksimal 25 MB), bukan dibuka sebagai unduhan browser.
 - Matikan, mulai ulang, dan tidur dengan konfirmasi serta hitung mundur 10 detik. Pembatalan countdown Windows dapat dilindungi password khusus LaptopStatus. Android juga dapat mengirim pesan khusus yang ditampilkan di Windows.
 - Jadwal daya satu kali dan tiga rutinitas bawaan (matikan malam, tidur siang hari kerja, dan mulai ulang mingguan). Rutinitas perlu aplikasi Windows aktif pada waktunya; jadwal sekali jalan dikelola host Windows.
 - Pengingat istirahat Windows bersifat opsional: setelah 60 menit muncul pengingat; setelah tiga kali diabaikan, pengingat berikutnya memulai countdown shutdown 10 detik yang masih dapat dibatalkan.
@@ -69,15 +69,17 @@ Unduh versi terbaru di halaman **Releases**:
 
 **https://github.com/myske40/Laptopstatus/releases/latest**
 
-Rilis ini membawa Android **1.18.27** serta aplikasi dan installer Windows **2.11.67**. Host Linux tetap **0.1.0**. Fitur dan batas tiap platform dijelaskan di bawah; riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+Rilis ini membawa Android **1.18.28** serta aplikasi dan installer Windows **2.11.68**. Host Linux tetap **0.1.0**. Fitur dan batas tiap platform dijelaskan di bawah; riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 | Berkas | Keterangan |
 |---|---|
 | `LaptopStatus-Android-<versi>.apk` | Aplikasi Android |
+| `LaptopStatus-Android-<versi>-debug.apk` | APK debug Android untuk pemeriksaan |
 | `LaptopStatus-Windows-<versi>-Portable.zip` | Aplikasi Windows portabel (tanpa instalasi) |
 | `LaptopStatus-Setup-<versi>.exe` | Installer Windows |
-| `LaptopStatus-DebugConsole-<versi>.exe` | Konsol debug Windows untuk memeriksa API LaptopStatus yang sudah dipasangkan |
+| `LaptopStatus-DebugConsole-<versi>.exe` | Konsol debug Windows untuk memeriksa API LaptopStatus yang sudah dipasangkan (memerlukan .NET 8 Desktop Runtime) |
 | `LaptopStatus-Linux-<versi>-source.zip` | Host Linux dan panduan pemasangan |
+| `LaptopStatus-Linux-<versi>-source.tar.gz` | Paket source host Linux untuk distro Linux |
 | `Source code (zip)` | Kode sumber, dibuat otomatis oleh GitHub |
 
 ### Cara pakai

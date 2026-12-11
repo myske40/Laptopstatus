@@ -84,7 +84,7 @@
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) throw new Error('Panggilan suara memerlukan WebRTC dan izin mikrofon pada perangkat ini.');
     localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
     if (isAndroid) window.Android.setCallForeground(true);
-    peer = new RTCPeerConnection({ iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }] });
+    peer = new RTCPeerConnection({ iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }], iceCandidatePoolSize: 4 });
     localStream.getTracks().forEach(track => peer.addTrack(track, localStream));
     peer.ontrack = event => {
       let audio = document.querySelector('#laptopStatusRemoteCallAudio');
@@ -103,7 +103,9 @@
     if (pc.iceGatheringState === 'complete') return Promise.resolve();
     return new Promise(resolve => {
       const done = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', done); resolve(); } };
-      pc.addEventListener('icegatheringstatechange', done); setTimeout(() => { pc.removeEventListener('icegatheringstatechange', done); resolve(); }, 9000);
+      // Bound call setup latency when STUN gathering stalls. LAN candidates are
+      // available early; waiting the old 9 seconds delayed first audio noticeably.
+      pc.addEventListener('icegatheringstatechange', done); setTimeout(() => { pc.removeEventListener('icegatheringstatechange', done); resolve(); }, 2500);
     });
   }
   async function createOffer() {

@@ -151,6 +151,7 @@ namespace LaptopStatus
         private readonly string _sharedFilesPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaptopStatus", "SharedFromAndroid");
         private readonly object _shareGate = new();
         private SharedFile? _pendingShareFile;
+        private ShareDropUpload? _shareDropUpload;
         private string _pendingShareClipboard = "";
         private readonly ConcurrentDictionary<string, RemoteShellSession> _remoteShellSessions = new(StringComparer.Ordinal);
         private bool _motionAnimationsEnabled = true;
@@ -231,6 +232,24 @@ namespace LaptopStatus
         }
 
         private sealed record SharedFile(string Id, string Name, byte[] Bytes);
+
+        private sealed class ShareDropUpload : IDisposable
+        {
+            public string Id { get; }
+            public string Name { get; }
+            public long ExpectedBytes { get; }
+            public int NextChunkIndex { get; set; }
+            public MemoryStream Buffer { get; } = new();
+
+            public ShareDropUpload(string id, string name, long expectedBytes)
+            {
+                Id = id;
+                Name = name;
+                ExpectedBytes = expectedBytes;
+            }
+
+            public void Dispose() => Buffer.Dispose();
+        }
 
         private bool MotionAnimationsEnabled => _motionAnimationsEnabled && SystemParameters.ClientAreaAnimation;
 
@@ -2465,6 +2484,12 @@ namespace LaptopStatus
                     case "share:file": ChooseShareFile_Click(this, new RoutedEventArgs()); break;
                     case "share:clipboard": ShareClipboard_Click(this, new RoutedEventArgs()); break;
                     case "share:folder": OpenSharedFilesFolder_Click(this, new RoutedEventArgs()); break;
+                    case "share:drop-start":
+                    case "share:drop-chunk":
+                    case "share:drop-complete":
+                    case "share:drop-abort":
+                        await HandleShareDropMessageAsync(action, root);
+                        break;
                     case "share:queue-path":
                         if (root.TryGetProperty("path", out var pathValue) && pathValue.GetString() is string path && File.Exists(path)) QueueShareFile(path);
                         break;
@@ -3485,6 +3510,99 @@ namespace LaptopStatus
             e.Handled = true;
         }
 
+        private void BeginShareDropUpload(JsonElement root)
+        {
+            var id = ReadShareDropString(root, "uploadId");
+            var name = Path.GetFileName(ReadShareDropString(root, "fileName").Trim());
+            if (!Guid.TryParseExact(id, "N", out _) || string.IsNullOrWhiteSpace(name) ||
+                !root.TryGetProperty("fileSize", out var sizeValue) || !sizeValue.TryGetInt64(out var size) ||
+                size < 0 || size > MaximumSharedFileBytes)
+                throw new InvalidDataException("File drop tidak valid atau lebih besar dari 25 MB.");
+
+            lock (_shareGate)
+            {
+                _shareDropUpload?.Dispose();
+                _shareDropUpload = new ShareDropUpload(id, name, size);
+            }
+            ShareStatusText.Text = $"Menerima {name} dari area drop…";
+        }
+
+        private void AppendShareDropChunk(JsonElement root)
+        {
+            var id = ReadShareDropString(root, "uploadId");
+            if (!root.TryGetProperty("index", out var indexValue) || !indexValue.TryGetInt32(out var index) ||
+                !root.TryGetProperty("data", out var dataValue) || dataValue.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException("Bagian file yang dikirim tidak valid.");
+
+            var bytes = Convert.FromBase64String(dataValue.GetString() ?? "");
+            lock (_shareGate)
+            {
+                var upload = _shareDropUpload;
+                if (upload is null || upload.Id != id || index != upload.NextChunkIndex)
+                    throw new InvalidDataException("Urutan pengiriman file berubah. Coba jatuhkan file lagi.");
+                if (bytes.Length > 256 * 1024 || upload.Buffer.Length + bytes.Length > upload.ExpectedBytes ||
+                    upload.Buffer.Length + bytes.Length > MaximumSharedFileBytes)
+                    throw new InvalidDataException("Ukuran file drop melebihi batas 25 MB.");
+                upload.Buffer.Write(bytes, 0, bytes.Length);
+                upload.NextChunkIndex++;
+            }
+        }
+
+        private async Task CompleteShareDropUploadAsync(JsonElement root)
+        {
+            var id = ReadShareDropString(root, "uploadId");
+            SharedFile completed;
+            lock (_shareGate)
+            {
+                var upload = _shareDropUpload;
+                if (upload is null || upload.Id != id || upload.Buffer.Length != upload.ExpectedBytes)
+                    throw new InvalidDataException("File drop belum terkirim lengkap. Coba lagi.");
+                completed = new SharedFile(Guid.NewGuid().ToString("N"), upload.Name, upload.Buffer.ToArray());
+                upload.Dispose();
+                _shareDropUpload = null;
+                _pendingShareFile = completed;
+            }
+
+            ShareStatusText.Text = $"{completed.Name} siap diambil dari Android ({FormatBytes((ulong)completed.Bytes.Length)}).";
+            await PushClaudeNoticeAsync(ShareStatusText.Text);
+        }
+
+        private async Task HandleShareDropMessageAsync(string action, JsonElement root)
+        {
+            try
+            {
+                switch (action)
+                {
+                    case "share:drop-start": BeginShareDropUpload(root); break;
+                    case "share:drop-chunk": AppendShareDropChunk(root); break;
+                    case "share:drop-complete": await CompleteShareDropUploadAsync(root); break;
+                    case "share:drop-abort": AbortShareDropUpload(root); break;
+                }
+            }
+            catch (Exception ex)
+            {
+                AbortShareDropUpload(root);
+                ShareStatusText.Text = "File tidak dapat dibagikan: " + ex.Message;
+                await PushClaudeNoticeAsync(ShareStatusText.Text);
+            }
+        }
+
+        private void AbortShareDropUpload(JsonElement root)
+        {
+            var id = ReadShareDropString(root, "uploadId");
+            lock (_shareGate)
+            {
+                if (_shareDropUpload is not { } upload || upload.Id != id) return;
+                upload.Dispose();
+                _shareDropUpload = null;
+            }
+        }
+
+        private static string ReadShareDropString(JsonElement root, string property) =>
+            root.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString() ?? ""
+                : "";
+
         private void UpdateShareDropAppearance()
         {
             ShareDropZone.BorderBrush = new SolidColorBrush(_shareDropHighlighted ? Color.FromRgb(114, 228, 191) : Color.FromArgb(61, 114, 228, 191));
@@ -3874,15 +3992,32 @@ namespace LaptopStatus
             if (RamMapActionSelector.SelectedItem is not ComboBoxItem selected || selected.Tag is not string action) return;
             var label = selected.Content?.ToString() ?? "Aksi memori";
             var confirm = MessageBox.Show(
-                $"Jalankan {label}?\n\nWindows dapat memuat ulang halaman memori dan aplikasi lain mungkin terasa lambat sementara. LaptopStatus tidak akan meminta UAC. Aksi yang perlu izin administrator akan ditolak Windows.",
+                $"Jalankan {label}?\n\nWindows dapat memuat ulang halaman memori dan aplikasi lain mungkin terasa lambat sementara. Jika Windows mensyaratkan izin administrator, LaptopStatus akan menawarkan UAC hanya untuk aksi ini.",
                 "Konfirmasi aksi RAMMap", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (confirm != MessageBoxResult.Yes) return;
 
             RunRamMapActionButton.IsEnabled = false;
-            RamMapActionStatus.Text = "Menjalankan aksi memori tanpa UAC…";
+            RamMapActionStatus.Text = "Menjalankan aksi memori…";
             try
             {
-                var message = await Task.Run(() => RamMapActions.Execute(action));
+                string message;
+                try
+                {
+                    message = await Task.Run(() => RamMapActions.Execute(action));
+                }
+                catch (RamMapPermissionRequiredException ex)
+                {
+                    var retryAsAdministrator = MessageBox.Show(this,
+                        $"{ex.Message}\n\nSetujui permintaan UAC Windows untuk menjalankan aksi ini sekali sebagai Administrator?",
+                        "Izin administrator diperlukan", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                    if (retryAsAdministrator != MessageBoxResult.Yes)
+                    {
+                        RamMapActionStatus.Text = "Aksi dibatalkan. Tidak ada perubahan pada memori sistem.";
+                        return;
+                    }
+                    RamMapActionStatus.Text = "Menunggu persetujuan UAC Windows…";
+                    message = await PrivilegedActionRunner.ExecuteRamMapActionAsync(action);
+                }
                 RamMapActionStatus.Text = message;
                 _ = PushClaudeNoticeAsync(message);
                 await RefreshMemoryDetailsAsync();
@@ -4965,14 +5100,14 @@ namespace LaptopStatus
                     try
                     {
                         var action = QueryValue(path, "action");
-                        var message = await Task.Run(() => RamMapActions.Execute(action));
+                        var message = await PrivilegedActionRunner.ExecuteRamMapActionAsync(action);
                         status = 200;
                         responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { ok = true, message });
                         await Dispatcher.InvokeAsync(() => RecordWindowsHistory("Aksi RAMMap: " + action));
                     }
                     catch (Exception ex)
                     {
-                        status = ex is ArgumentException ? 400 : 501;
+                        status = ex is ArgumentException ? 400 : ex is RamMapPermissionRequiredException ? 403 : 501;
                         responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { error = "memory_action_failed", message = ex.Message });
                     }
                 }
@@ -5488,12 +5623,28 @@ namespace LaptopStatus
             popup.AnswerRequested += async (_, _) =>
             {
                 CloseIncomingCallPopup();
-                if (!_claudeWebViewReady)
+                StopWindowsIncomingRingtone();
+                // Bring the call screen to the foreground before handing the answer
+                // to WebView. A tray click does not activate WebView's own UI.
+                await RevealMainWindowAsync("device");
+                if (_claudeWebViewReady)
                 {
-                    _ = RevealMainWindowAsync("device");
+                    await ExecuteClaudeScriptAsync("window.LaptopStatusCall&&window.LaptopStatusCall.accept&&window.LaptopStatusCall.accept()");
                     return;
                 }
-                await ExecuteClaudeScriptAsync("window.LaptopStatusCall&&window.LaptopStatusCall.accept&&window.LaptopStatusCall.accept()");
+
+                // If WebView is still loading, accept in the call state now. Its
+                // navigation-completed handler will deliver this state when ready.
+                lock (_callGate)
+                {
+                    if (_callState == "ringing" && _callCaller == "android")
+                    {
+                        _callState = "active";
+                        _callMicrophoneAllowed = true;
+                        _callRevision++;
+                    }
+                }
+                await PushClaudeStateAsync();
             };
             popup.DeclineRequested += async (_, _) =>
             {

@@ -17,6 +17,24 @@ Rilis lintas Android dan Windows: Android 1.18.27, aplikasi Windows 2.11.67, dan
 - Sumber lengkap pada tag `v1.18.27`.
 # Changelog
 
+## v1.18.28 — 2026-12-11
+
+Rilis perbaikan panggilan dan berbagi file lintas Android dan Windows. Android 1.18.28, Windows/installer 2.11.68; Linux tetap 0.1.0.
+
+### Diperbaiki
+
+- Area seret-lepas Windows sekarang mencegah WebView membuka atau mengunduh file sebagai navigasi browser. File dikirim sebagai potongan data ke antrean berbagi LaptopStatus untuk Android, dengan batas ukuran 25 MB dan pesan progres/kegagalan.
+- Popup Angkat dari tray membuka jendela LaptopStatus lebih dahulu agar layar panggilan muncul saat aplikasi sebelumnya tersembunyi atau tertutup ke tray.
+- Panggilan suara memulai negosiasi media lebih cepat, dan layanan Android mempertahankan ringtone sistem selama panggilan masuk di latar belakang.
+- Aksi RAMMap Windows memberi penanganan penolakan akses yang lebih jelas dan menjalankan permintaan administratif terbatas melalui alur izin Windows.
+
+### Berkas rilis
+
+- `LaptopStatus-Android-1.18.28.apk` (rilis) dan `LaptopStatus-Android-1.18.28-debug.apk`.
+- `LaptopStatus-Setup-2.11.68.exe`, `LaptopStatus-Windows-2.11.68-Portable.zip`, dan `LaptopStatus-DebugConsole-2.11.68.exe`.
+- `LaptopStatus-Linux-0.1.0-source.zip` dan `LaptopStatus-Linux-0.1.0-source.tar.gz`.
+- README, changelog, dan SVG rilis diperbarui.
+
 ## Perubahan terbaru pada `main` — 2026-11-10
 
 Perbaikan yang dipush setelah tag rilis v1.18.24. APK Android untuk pemeriksaan memakai version code 72 dan nama versi 1.18.24; perubahan ini belum diberi tag rilis baru.

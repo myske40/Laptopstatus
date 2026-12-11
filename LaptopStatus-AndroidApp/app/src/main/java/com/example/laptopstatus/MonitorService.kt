@@ -122,8 +122,10 @@ class MonitorService : Service() {
             status = (status ?: JSONObject()).put("callId", callId)
                 .put("callState", currentCallState).put("callCaller", caller).put("online", online)
             if (online && currentCallState == "ringing" && caller == "windows") {
-                if (prefs.getBoolean("mainActivityVisible", false)) startIncomingCallRingtone()
-                else stopIncomingCallRingtone()
+                // Keep the native ringtone running from this foreground service
+                // while the app is backgrounded too; the notification alone can
+                // degrade to vibration on devices with customized call channels.
+                startIncomingCallRingtone()
                 postIncomingCall(callId, name)
             } else {
                 stopIncomingCallRingtone()
@@ -383,10 +385,9 @@ class MonitorService : Service() {
             })
             manager.createNotificationChannel(NotificationChannel(CALL_CHANNEL_ID, "Panggilan Laptop Status", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Panggilan suara masuk dari Laptop Status"
-                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build())
+                // RingtoneManager is played directly by the foreground service,
+                // so keep the notification channel silent and avoid double ringing.
+                setSound(null, null)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             })
         }
@@ -408,7 +409,7 @@ class MonitorService : Service() {
         private const val JOKE_NOTIFICATION_ID = 4201
         private const val JOKE_OVERLAY_CHANNEL_ID = "android_joke_overlay_permission"
         private const val JOKE_OVERLAY_PERMISSION_NOTIFICATION_ID = 4204
-        private const val CALL_CHANNEL_ID = "laptop_status_calls_v3"
+        private const val CALL_CHANNEL_ID = "laptop_status_calls_v4"
         private const val INCOMING_CALL_NOTIFICATION_ID = 4210
         const val EXTRA_CALL_ID = "call_id"
         const val ACTION_ANSWER_CALL = "com.example.laptopstatus.action.ANSWER_CALL"

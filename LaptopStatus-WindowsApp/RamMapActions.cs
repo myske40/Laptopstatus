@@ -7,8 +7,13 @@ namespace LaptopStatus
     internal static class RamMapActions
     {
         private const int SystemMemoryListInformation = 80;
+        private const int StatusAccessDenied = unchecked((int)0xC0000022);
+        private const int StatusPrivilegeNotHeld = unchecked((int)0xC0000061);
         private const uint ProcessSetQuota = 0x0100;
         private const uint ProcessQueryLimitedInformation = 0x1000;
+
+        public static bool IsSupportedAction(string action) => action is
+            "working-sets" or "system-working-set" or "modified-page-list" or "standby-list" or "priority0-standby-list";
 
         public static string Execute(string action)
         {
@@ -46,6 +51,8 @@ namespace LaptopStatus
                     catch { denied++; }
                 }
             }
+            if (succeeded == 0 && denied > 0)
+                throw new RamMapPermissionRequiredException("Windows menolak semua handle proses yang bisa dikosongkan. Aksi ini memerlukan izin administrator.");
             if (succeeded == 0)
                 throw new InvalidOperationException("Windows tidak mengizinkan pengosongan working set proses tanpa izin tambahan.");
             return $"Working set dikosongkan untuk {succeeded} proses; {denied} proses dilindungi atau tidak tersedia. Tidak ada UAC yang diminta.";
@@ -55,6 +62,8 @@ namespace LaptopStatus
         {
             var value = command;
             var status = NtSetSystemInformation(SystemMemoryListInformation, ref value, sizeof(int));
+            if (status is StatusAccessDenied or StatusPrivilegeNotHeld)
+                throw new RamMapPermissionRequiredException("Windows memerlukan izin administrator untuk mengosongkan daftar memori sistem.");
             if (status < 0)
                 throw new InvalidOperationException($"Windows menolak aksi ini tanpa izin administrator (NTSTATUS 0x{status:X8}). LaptopStatus tidak meminta UAC.");
             return successMessage;
@@ -73,5 +82,10 @@ namespace LaptopStatus
 
         [DllImport("ntdll.dll")]
         private static extern int NtSetSystemInformation(int systemInformationClass, ref int systemInformation, uint systemInformationLength);
+    }
+
+    internal sealed class RamMapPermissionRequiredException : InvalidOperationException
+    {
+        public RamMapPermissionRequiredException(string message) : base(message) { }
     }
 }
