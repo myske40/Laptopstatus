@@ -2556,20 +2556,39 @@ namespace LaptopStatus
                             if (_callState is "ringing" or "active") break;
                             _callId = Guid.NewGuid().ToString("N"); _callCaller = "windows"; _callState = "ringing"; _callSignal = ""; _callMicrophoneAllowed = true; _callRevision++;
                         }
+                        RecordWindowsHistory("Panggilan keluar ke Android", "Panggilan dimulai dari Windows.", "activity");
                         ShowTrayToast("Memanggil Android", "Menunggu jawaban di ponsel.", "info", 8000);
                         await PushClaudeStateAsync();
                         break;
                     case "call:answer":
                         StopWindowsIncomingRingtone();
                         CloseIncomingCallPopup();
-                        lock (_callGate) { if (_callState == "ringing") { _callState = "active"; _callMicrophoneAllowed = true; _callRevision++; } }
+                        var answeredIncomingCall = false;
+                        lock (_callGate) { if (_callState == "ringing") { answeredIncomingCall = _callCaller == "android"; _callState = "active"; _callMicrophoneAllowed = true; _callRevision++; } }
+                        if (answeredIncomingCall) RecordWindowsHistory("Panggilan masuk dijawab", "Panggilan dari Android dijawab di Windows.", "activity");
                         await PushClaudeStateAsync();
                         break;
                     case "call:decline":
                     case "call:end":
                         StopWindowsIncomingRingtone();
                         CloseIncomingCallPopup();
-                        lock (_callGate) { if (_callState != "idle") { _callState = "idle"; _callId = ""; _callSignal = ""; _callMicrophoneAllowed = false; _callRevision++; } }
+                        var endedCallTitle = "";
+                        var endedCallSubtitle = "";
+                        lock (_callGate)
+                        {
+                            if (_callState != "idle")
+                            {
+                                if (action == "call:decline")
+                                {
+                                    var rejectedIncoming = _callCaller == "android";
+                                    endedCallTitle = rejectedIncoming ? "Panggilan masuk ditolak" : "Panggilan keluar dibatalkan";
+                                    endedCallSubtitle = rejectedIncoming ? "Panggilan dari Android ditolak di Windows." : "Panggilan dari Windows dibatalkan.";
+                                }
+                                else { endedCallTitle = "Panggilan diakhiri"; endedCallSubtitle = "Panggilan suara diakhiri di Windows."; }
+                                _callState = "idle"; _callId = ""; _callSignal = ""; _callMicrophoneAllowed = false; _callRevision++;
+                            }
+                        }
+                        if (endedCallTitle.Length > 0) RecordWindowsHistory(endedCallTitle, endedCallSubtitle, "activity");
                         await PushClaudeStateAsync();
                         break;
                     case "call:sicnorp":
@@ -5002,6 +5021,8 @@ namespace LaptopStatus
                 {
                     var action = QueryValue(path, "action");
                     var notifyIncoming = false;
+                    string? callHistoryTitle = null;
+                    string? callHistorySubtitle = null;
                     lock (_callGate)
                     {
                         if (method == "GET" && action == "state")
@@ -5020,6 +5041,8 @@ namespace LaptopStatus
                             {
                                 _callId = Guid.NewGuid().ToString("N"); _callCaller = QueryValue(path, "from").Equals("android", StringComparison.OrdinalIgnoreCase) ? "android" : "windows";
                                 _callState = "ringing"; _callSignal = ""; _callMicrophoneAllowed = true; _callRevision++; notifyIncoming = _callCaller == "android";
+                                callHistoryTitle = _callCaller == "android" ? "Panggilan masuk dari Android" : "Panggilan keluar ke Android";
+                                callHistorySubtitle = "Panggilan suara dimulai melalui perangkat yang dipasangkan.";
                                 status = 200;
                                 responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { id = _callId, state = _callState, caller = _callCaller, revision = _callRevision });
                             }
@@ -5032,9 +5055,26 @@ namespace LaptopStatus
                             { status = 404; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"call_not_found\"}"); }
                             else
                             {
+                                var previousCaller = _callCaller;
                                 _callState = action == "accept" ? "active" : "idle";
                                 _callMicrophoneAllowed = _callState == "active";
                                 if (_callState == "idle") { _callId = ""; _callSignal = ""; }
+                                if (action == "decline")
+                                {
+                                    var rejectedIncoming = previousCaller == "android";
+                                    callHistoryTitle = rejectedIncoming ? "Panggilan masuk ditolak" : "Panggilan keluar ditolak Android";
+                                    callHistorySubtitle = rejectedIncoming ? "Panggilan dari Android ditolak di Windows." : "Panggilan dari Windows ditolak di Android.";
+                                }
+                                else if (action == "accept")
+                                {
+                                    callHistoryTitle = previousCaller == "android" ? "Panggilan masuk dijawab" : "Panggilan keluar dijawab";
+                                    callHistorySubtitle = "Panggilan dijawab dari perangkat yang dipasangkan.";
+                                }
+                                else
+                                {
+                                    callHistoryTitle = "Panggilan diakhiri";
+                                    callHistorySubtitle = "Panggilan suara diakhiri dari Android.";
+                                }
                                 _callRevision++;
                                 status = 200; responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { ok = true, id = _callId, state = _callState, revision = _callRevision });
                             }
@@ -5087,6 +5127,8 @@ namespace LaptopStatus
                         }
                         else { status = 404; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"call_route_not_found\"}"); }
                     }
+                    if (callHistoryTitle is not null)
+                        await Dispatcher.InvokeAsync(() => RecordWindowsHistory(callHistoryTitle, callHistorySubtitle ?? "", "activity"));
                     if (notifyIncoming) _ = Dispatcher.BeginInvoke(() => { StartWindowsIncomingRingtone(); ShowIncomingCallPopup(); });
                     _ = Dispatcher.BeginInvoke(new Action(async () => await PushClaudeStateAsync()));
                 }

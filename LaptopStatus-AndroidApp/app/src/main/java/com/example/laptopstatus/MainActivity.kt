@@ -245,6 +245,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var motionDemoAssetLoader: WebViewAssetLoader
     @Volatile private var latestStatusPayload = "{\"online\":false}"
     @Volatile private var latestHistoryPayload = "[]"
+    private val historyPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "history" && ::prefs.isInitialized && ::adapter.isInitialized) {
+            runOnUiThread { refreshHistoryFromPreferences() }
+        }
+    }
     @Volatile private var latestMemoryPayload = "{}"
     @Volatile private var motionDemoPageReady = false
     private var currentMotionDemoAsset = ""
@@ -384,6 +389,7 @@ class MainActivity : AppCompatActivity() {
 
         adapter = HistoryAdapter(events)
         restoreHistory()
+        prefs.registerOnSharedPreferenceChangeListener(historyPreferenceListener)
         findViewById<RecyclerView>(R.id.historyList).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = this@MainActivity.adapter
@@ -1696,7 +1702,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendRemoteCallAction(action: String, payload: String) {
         if (!laptopOnline) { Toast.makeText(this, "Hubungkan laptop sebelum menelepon.", Toast.LENGTH_LONG).show(); return }
-        val callId = try { JSONObject(latestStatusPayload).optString("callId", "") } catch (_: Exception) { "" }
+        val currentCall = runCatching { JSONObject(latestStatusPayload) }.getOrElse { JSONObject() }
+        val callId = currentCall.optString("callId", "")
+        val callCaller = currentCall.optString("callCaller", "").ifBlank { prefs.getString("lastObservedCallCaller", "").orEmpty() }
+        if (action in setOf("decline", "end") && callId.isNotBlank()) {
+            prefs.edit().putString("localCallClosingId", callId).putString("localCallClosingAction", action)
+                .putLong("localCallClosingAt", System.currentTimeMillis()).apply()
+        }
         dataWorker.execute {
             try {
                 val idPart = if (callId.isBlank()) "" else "&id=${URLEncoder.encode(callId, StandardCharsets.UTF_8.name())}"
@@ -1712,6 +1724,19 @@ class MainActivity : AppCompatActivity() {
                     JSONObject(response)
                 }
                 main.post {
+                    when (action) {
+                        "invite" -> addEvent("Panggilan keluar ke laptop", "Panggilan dimulai dari Android.", clock.format(Date()), R.drawable.ic_clock)
+                        "accept" -> addEvent("Panggilan masuk dijawab", "Panggilan dari laptop dijawab di Android.", clock.format(Date()), R.drawable.ic_clock)
+                        "decline" -> if (callCaller == "windows") {
+                            addEvent("Panggilan masuk ditolak", "Panggilan dari laptop ditolak di Android.", clock.format(Date()), R.drawable.ic_error)
+                        } else {
+                            addEvent("Panggilan keluar dibatalkan", "Panggilan dari Android dibatalkan.", clock.format(Date()), R.drawable.ic_error)
+                        }
+                        "end" -> addEvent("Panggilan diakhiri", "Panggilan suara diakhiri di Android.", clock.format(Date()), R.drawable.ic_clock)
+                    }
+                    if (action in setOf("decline", "end")) {
+                        prefs.edit().remove("localCallClosingId").remove("localCallClosingAction").remove("localCallClosingAt").apply()
+                    }
                     val current = JSONObject(latestStatusPayload)
                     if (action != "signal") current.put("callState", result.optString("state", if (action == "end" || action == "decline") "idle" else "ringing"))
                     if (result.has("id")) current.put("callId", result.optString("id"))
@@ -4557,6 +4582,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!::prefs.isInitialized) return
+        refreshHistoryFromPreferences()
         prefs.edit().putBoolean("mainActivityVisible", true).apply()
         if (prefs.getString("address", "").orEmpty().isNotBlank() && prefs.getString("key", "").orEmpty().isNotBlank()) {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
@@ -6729,10 +6755,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addEvent(title: String, subtitle: String, time: String, icon: Int) {
-        events.add(0, HistoryItem(title, subtitle, time, icon))
-        if (events.size > 20) events.removeAt(events.lastIndex)
-        saveHistory()
-        adapter.notifyDataSetChanged()
+        DeviceHistoryStore.append(this, title, subtitle, icon)
+        refreshHistoryFromPreferences(force = true)
     }
 
     private fun confirmClearHistory() {
@@ -6754,8 +6778,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun restoreHistory() {
+        refreshHistoryFromPreferences(force = true)
+    }
+
+    private fun refreshHistoryFromPreferences(force: Boolean = false) {
+        if (!::prefs.isInitialized || !::adapter.isInitialized) return
+        val raw = prefs.getString("history", "[]").orEmpty()
+        if (!force && raw == latestHistoryPayload) return
+        events.clear()
         try {
-            val saved = JSONArray(prefs.getString("history", "[]"))
+            val saved = JSONArray(raw)
             for (index in 0 until minOf(saved.length(), 20)) {
                 val item = saved.optJSONObject(index) ?: continue
                 events.add(HistoryItem(
@@ -6771,6 +6803,7 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().remove("history").apply()
         }
         latestHistoryPayload = historyJson().toString()
+        adapter.notifyDataSetChanged()
         publishMotionDemoHistory()
     }
 
@@ -6800,6 +6833,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::prefs.isInitialized) prefs.unregisterOnSharedPreferenceChangeListener(historyPreferenceListener)
         remoteShellPollHandler.removeCallbacksAndMessages(null)
         val shellSessionToStop = remoteShellSessionId
         remoteShellSessionId = ""

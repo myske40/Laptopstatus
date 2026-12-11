@@ -105,6 +105,7 @@ class MonitorService : Service() {
             val callId = callState.optString("id")
             val currentCallState = callState.optString("state", "idle")
             val caller = callState.optString("caller")
+            recordCallHistoryTransition(prefs, callId, currentCallState, caller)
             if (++fullStatusCycle >= 5) {
                 fullStatusCycle = 0
                 if (!prefs.getBoolean("mainActivityVisible", false)) {
@@ -152,6 +153,35 @@ class MonitorService : Service() {
             JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
         }
         return host to result
+    }
+
+    private fun recordCallHistoryTransition(prefs: android.content.SharedPreferences, callId: String, state: String, caller: String) {
+        val previousState = prefs.getString("historyCallState", "idle").orEmpty()
+        val previousId = prefs.getString("historyCallId", "").orEmpty()
+        val previousCaller = prefs.getString("historyCallCaller", "").orEmpty()
+        if (state == "ringing" && callId.isNotBlank() && (previousState != "ringing" || previousId != callId)) {
+            if (caller == "windows") {
+                DeviceHistoryStore.append(this, "Panggilan masuk dari laptop", "Panggilan suara masuk ke Android.", R.drawable.ic_clock)
+            }
+        } else if (previousState == "ringing" && state == "idle" && previousCaller == "android" && previousId.isNotBlank()) {
+            val localAction = prefs.getString("localCallClosingAction", "").orEmpty()
+            val localActionId = prefs.getString("localCallClosingId", "").orEmpty()
+            val localActionAt = prefs.getLong("localCallClosingAt", 0L)
+            val closedLocally = localActionId == previousId && localAction in setOf("decline", "end") &&
+                System.currentTimeMillis() - localActionAt < 30_000L
+            if (!closedLocally) {
+                DeviceHistoryStore.append(this, "Panggilan keluar tidak terjawab", "Panggilan Android ke laptop ditolak atau tidak dijawab.", R.drawable.ic_error)
+            }
+        }
+        val retainedCaller = caller.ifBlank { previousCaller }
+        if (state != previousState || callId != previousId || retainedCaller != previousCaller) {
+            prefs.edit()
+                .putString("historyCallState", state)
+                .putString("historyCallId", callId)
+                .putString("historyCallCaller", retainedCaller)
+                .putString("lastObservedCallCaller", retainedCaller)
+                .apply()
+        }
     }
 
     private fun requestCallState(host: String, token: String, fingerprint: String): JSONObject =

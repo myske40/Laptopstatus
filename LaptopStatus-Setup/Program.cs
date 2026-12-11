@@ -1024,7 +1024,7 @@ internal sealed class SetupForm : Form
 
         var behavior = CreateCard();
         AddCardLabel(behavior, "Saat instalasi selesai", 12, true);
-        _autoStart = CreateOption("Jalankan otomatis saat saya masuk ke Windows", true);
+        _autoStart = CreateOption("Jalankan otomatis sebagai administrator saat saya masuk ke Windows", true);
         _launchNow = CreateOption("Buka Laptop Status setelah instalasi selesai", true);
         _createDesktopShortcut = CreateOption("Buat shortcut di desktop", true);
         AddToCard(behavior, _autoStart);
@@ -1481,7 +1481,7 @@ internal sealed class SetupForm : Form
             new XElement(ns + "Task",
                 new XAttribute("version", "1.2"),
                 new XElement(ns + "RegistrationInfo",
-                    new XElement(ns + "Description", "Menjalankan layanan Laptop Status saat akun Windows masuk.")),
+                    new XElement(ns + "Description", "Menjalankan Laptop Status dengan hak administrator saat akun Windows masuk tanpa meminta konfirmasi UAC berulang.")),
                 new XElement(ns + "Triggers",
                     new XElement(ns + "LogonTrigger", new XElement(ns + "Enabled", "true"))),
                 new XElement(ns + "Principals",
@@ -1489,7 +1489,7 @@ internal sealed class SetupForm : Form
                         new XAttribute("id", "Author"),
                         new XElement(ns + "UserId", userSid),
                         new XElement(ns + "LogonType", "InteractiveToken"),
-                        new XElement(ns + "RunLevel", "LeastPrivilege"))),
+                        new XElement(ns + "RunLevel", "HighestAvailable"))),
                 new XElement(ns + "Settings",
                     new XElement(ns + "MultipleInstancesPolicy", "IgnoreNew"),
                     new XElement(ns + "DisallowStartIfOnBatteries", "false"),
