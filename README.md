@@ -6,6 +6,8 @@
 
 ![LaptopStatus — 100% AI-generated, dibuat dengan bantuan AI](assets/laptopstatus-ai-banner.svg)
 
+[🧭 Peta koneksi repo](ARCHITECTURE.md) · [Buka easter egg SVG](assets/troll_easter_egg.svg)
+
 **Bahasa Indonesia** | [English](#english)
 
 ---
