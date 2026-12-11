@@ -1,3 +1,20 @@
+## v1.18.27 — 2026-12-11
+
+Rilis lintas Android dan Windows: Android 1.18.27, aplikasi Windows 2.11.67, dan installer Windows 2.11.67. Host Linux 0.1.0 tidak berubah.
+
+### Panggilan dan tampilan
+
+- Menambahkan panggilan suara dua arah Android ↔ Windows melalui WebRTC, dengan status panggilan, timer, serta kontrol jawab, tolak, dan akhiri.
+- Menambahkan layanan foreground Android untuk menjaga sesi audio aktif, notifikasi panggilan aktif, dan perutean audio ke earpiece saat perangkat mendukungnya.
+- Menambahkan popup panggilan masuk Windows dengan tombol **Tolak** dan **Angkat**, serta transisi masuk yang ringkas.
+- Menambahkan animasi mikro pada layar panggilan, indikator gelombang suara, hitung mundur SICNORP, dan popup tray. UI utama dan fitur tray yang sudah ada tetap dipertahankan.
+- Menyamakan aset animasi panggilan Android dan Windows.
+
+### Berkas rilis
+
+- `LaptopStatus-Android-1.18.27.apk`
+- `LaptopStatus-Setup-2.11.67.exe`
+- Sumber lengkap pada tag `v1.18.27`.
 # Changelog
 
 ## Perubahan terbaru pada `main` — 2026-11-10

@@ -800,6 +800,20 @@
                         android:layout_marginStart="12dp"
                         android:contentDescription="Mode Joke di aplikasi lain" />
                 </LinearLayout>
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/line" />
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical" android:paddingVertical="10dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Ingatkan saya untuk istirahat" android:textColor="@color/text_main" android:textSize="13sp" android:textStyle="bold" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Mengaktifkan pengingat istirahat di Windows. Laptop harus terhubung." android:textColor="@color/text_dim" android:textSize="12sp" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/windowsBreakReminderSwitch"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp"
+                        android:contentDescription="Pengingat istirahat Windows" />
+                </LinearLayout>
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"

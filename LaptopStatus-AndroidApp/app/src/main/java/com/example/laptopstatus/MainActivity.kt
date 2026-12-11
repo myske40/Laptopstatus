@@ -21,6 +21,7 @@ import android.provider.Settings
 import android.net.ConnectivityManager
 import android.media.MediaPlayer
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -55,6 +56,8 @@ import android.view.animation.AnimationUtils
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
@@ -151,6 +154,19 @@ class MainActivity : AppCompatActivity() {
             showNotificationPermissionRequired()
         }
     }
+    private val callNotificationPermissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) Toast.makeText(this, "Izinkan notifikasi agar panggilan masuk tetap terlihat saat aplikasi di latar belakang.", Toast.LENGTH_LONG).show()
+        else promptForFullScreenCallPermission()
+    }
+    private var pendingCallMicRequest: PermissionRequest? = null
+    private var pendingCallAction = ""
+    private val callMicPermissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pendingCallMicRequest
+        pendingCallMicRequest = null
+        if (granted && request != null && !isFinishing && !isDestroyed) {
+            request.grant(request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray())
+        } else request?.deny()
+    }
     private val screenRefresh = Handler(Looper.getMainLooper())
     private val remoteShellPollHandler = Handler(Looper.getMainLooper())
     private val remoteShellPollInFlight = AtomicBoolean(false)
@@ -236,6 +252,7 @@ class MainActivity : AppCompatActivity() {
     private var manualConnectionPageOpen = false
     private var updatingMonitorSwitch = false
     private var updatingJokeOverlaySwitch = false
+    private var updatingBreakReminderSwitch = false
     private val armedProcessKills = mutableMapOf<Int, Runnable>()
     private val maximumShareFileBytes = 25 * 1024 * 1024
     private var pendingTroubleshootLog = ""
@@ -277,6 +294,11 @@ class MainActivity : AppCompatActivity() {
             it.hasExtra("assistant_feature") || it.hasExtra("assistant_query") || it.hasExtra("assistant_control") || it.hasExtra("feature") || it.hasExtra("name")
         }
         setContentView(R.layout.activity_main)
+        handleIncomingCallIntent(intent)
+        if (intent?.action == MonitorService.ACTION_SHOW_CALL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
         if (intent.getBooleanExtra(MonitorService.EXTRA_OPEN_JOKE_OVERLAY_PERMISSION, false)) {
             findViewById<View>(R.id.appRoot).post { setJokeOverlayEnabled(true) }
         }
@@ -317,6 +339,11 @@ class MainActivity : AppCompatActivity() {
             isChecked = prefs.getBoolean("androidJokeOverlayEnabled", false)
             setOnCheckedChangeListener { _, enabled ->
                 if (!updatingJokeOverlaySwitch) setJokeOverlayEnabled(enabled)
+            }
+        }
+        findViewById<SwitchCompat>(R.id.windowsBreakReminderSwitch).apply {
+            setOnCheckedChangeListener { _, enabled ->
+                if (!updatingBreakReminderSwitch) setWindowsBreakReminder(enabled)
             }
         }
         findViewById<SwitchCompat>(R.id.motionAnimationsSwitch).apply {
@@ -484,7 +511,7 @@ class MainActivity : AppCompatActivity() {
         }
         screenPreview.setOnTouchListener { _, event -> handleScreenTouch(event) }
         screenRefresh.post(screenRefreshRunnable)
-        worker.scheduleWithFixedDelay({ poll() }, 0, 5, java.util.concurrent.TimeUnit.SECONDS)
+        worker.scheduleWithFixedDelay({ poll() }, 0, 1, java.util.concurrent.TimeUnit.SECONDS)
         queueDiscovery()
         findViewById<View>(R.id.appRoot).post {
             if (!prefs.getBoolean("onboardingCompleted", false) && !prefs.getBoolean("motionDemoUi", true)) safeShowOnboardingGuide()
@@ -770,12 +797,23 @@ class MainActivity : AppCompatActivity() {
         motionDemoWebView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
             allowContentAccess = false
             javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(false)
         }
         motionDemoWebView.addJavascriptInterface(MotionDemoBridge(), "Android")
+        motionDemoWebView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val audio = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()
+                    if (audio.isEmpty()) { request.deny(); return@runOnUiThread }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) request.grant(audio)
+                    else { pendingCallMicRequest = request; callMicPermissionRequest.launch(Manifest.permission.RECORD_AUDIO) }
+                }
+            }
+        }
         motionDemoWebView.setBackgroundColor(Color.rgb(9, 15, 24))
         motionDemoWebView.overScrollMode = View.OVER_SCROLL_NEVER
         motionDemoWebView.webViewClient = object : WebViewClient() {
@@ -1592,11 +1630,118 @@ class MainActivity : AppCompatActivity() {
             when (name) {
                 "backgroundMonitor" -> { prefs.edit().putBoolean(name, enabled).apply(); setBackgroundMonitoring(enabled); updateMonitorButton() }
                 "androidJokeOverlay" -> setJokeOverlayEnabled(enabled)
+                "windowsBreakReminder" -> setWindowsBreakReminder(enabled)
                 "lowBatteryAlerts", "connectionChimes" -> prefs.edit().putBoolean(name, enabled).apply()
             }
         } }
+        @JavascriptInterface fun remoteCall(action: String, payload: String) {
+            if (action !in setOf("invite", "accept", "decline", "end", "signal", "sicnorp", "cancel-sicnorp")) return
+            runOnUiThread {
+                if (action == "cancel-sicnorp") showSicnorpCancelPrompt()
+                else sendRemoteCallAction(action, payload)
+            }
+        }
+        @JavascriptInterface fun setCallForeground(active: Boolean) {
+            runOnUiThread {
+                val intent = Intent(this@MainActivity, CallForegroundService::class.java)
+                try {
+                    if (active) {
+                        intent.putExtra(CallForegroundService.EXTRA_PEER_NAME, "laptop")
+                        ContextCompat.startForegroundService(this@MainActivity, intent)
+                    } else stopService(intent)
+                } catch (_: SecurityException) { Toast.makeText(this@MainActivity, "Android menolak layanan audio panggilan. Periksa izin mikrofon dan notifikasi.", Toast.LENGTH_LONG).show() }
+            }
+        }
         @JavascriptInterface fun returnToPreviousUi() { runOnUiThread { restorePreviousNativeUi() } }
         @JavascriptInterface fun showNativeUi() { runOnUiThread { restorePreviousNativeUi() } }
+    }
+
+    fun setWindowsBreakReminder(enabled: Boolean) {
+        if (!laptopOnline) {
+            Toast.makeText(this@MainActivity, "Hubungkan laptop sebelum mengubah pengingat istirahat.", Toast.LENGTH_LONG).show()
+            publishMotionDemoStatus()
+            return
+        }
+        dataWorker.execute {
+            try {
+                val result = PinnedTls.withConnection(address, 8765, "/api/settings/break-reminder", "POST", key,
+                    prefs.getString("fingerprint", "").orEmpty()) { connection ->
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    connection.outputStream.use { it.write("{\"enabled\":$enabled}".toByteArray(Charsets.UTF_8)) }
+                    val code = connection.responseCode
+                    val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) throw IllegalStateException("Windows menolak pengaturan (HTTP $code).")
+                    JSONObject(body)
+                }
+                main.post {
+                    prefs.edit().putBoolean("windowsBreakReminderCached", result.optBoolean("breakReminderEnabled", enabled)).apply()
+                    latestStatusPayload = JSONObject(latestStatusPayload).put("breakReminderEnabled", result.optBoolean("breakReminderEnabled", enabled)).toString()
+                    syncWindowsBreakReminderSwitch(result.optBoolean("breakReminderEnabled", enabled))
+                    publishMotionDemoStatus()
+                    Toast.makeText(this@MainActivity, if (enabled) "Pengingat istirahat Windows aktif." else "Pengingat istirahat Windows mati.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (error: Exception) {
+                main.post {
+                    val previous = !enabled
+                    latestStatusPayload = JSONObject(latestStatusPayload).put("breakReminderEnabled", previous).toString()
+                    prefs.edit().putBoolean("windowsBreakReminderCached", previous).apply()
+                    syncWindowsBreakReminderSwitch(previous)
+                    publishMotionDemoStatus()
+                    Toast.makeText(this@MainActivity, error.message ?: "Gagal mengubah pengingat.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun sendRemoteCallAction(action: String, payload: String) {
+        if (!laptopOnline) { Toast.makeText(this, "Hubungkan laptop sebelum menelepon.", Toast.LENGTH_LONG).show(); return }
+        val callId = try { JSONObject(latestStatusPayload).optString("callId", "") } catch (_: Exception) { "" }
+        dataWorker.execute {
+            try {
+                val idPart = if (callId.isBlank()) "" else "&id=${URLEncoder.encode(callId, StandardCharsets.UTF_8.name())}"
+                val path = "/api/call?action=$action&from=android$idPart"
+                val result = PinnedTls.withConnection(address, 8765, path, "POST", key, prefs.getString("fingerprint", "").orEmpty()) { connection ->
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    val body = if (payload.isNotBlank()) payload else "{}"
+                    connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    val code = connection.responseCode
+                    val response = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) throw IllegalStateException("Panggilan ditolak (HTTP $code).")
+                    JSONObject(response)
+                }
+                main.post {
+                    val current = JSONObject(latestStatusPayload)
+                    if (action != "signal") current.put("callState", result.optString("state", if (action == "end" || action == "decline") "idle" else "ringing"))
+                    if (result.has("id")) current.put("callId", result.optString("id"))
+                    if (result.has("revision")) current.put("callRevision", result.optLong("revision"))
+                    if (result.has("sicnorpDueEpochMs")) current.put("sicnorpDueEpochMs", result.optLong("sicnorpDueEpochMs"))
+                    latestStatusPayload = current.toString()
+                    publishMotionDemoStatus()
+                }
+            } catch (error: Exception) {
+                main.post { Toast.makeText(this, error.message ?: "Panggilan gagal.", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    private fun showSicnorpCancelPrompt() {
+        val password = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "Kata sandi akses Windows"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Batalkan shutdown SICNORP")
+            .setMessage("Masukkan kata sandi akses layar yang diatur di Windows.")
+            .setView(password)
+            .setNegativeButton("Kembali", null)
+            .setPositiveButton("Batalkan shutdown") { _, _ ->
+                val value = password.text.toString()
+                if (value.isBlank()) Toast.makeText(this, "Kata sandi wajib diisi.", Toast.LENGTH_SHORT).show()
+                else sendRemoteCallAction("cancel-sicnorp", JSONObject().put("password", value).toString())
+            }
+            .show()
     }
 
     private fun showDemoPowerConfirmation(action: String, includeChargingWarning: Boolean) {
@@ -2046,6 +2191,11 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == MonitorService.ACTION_SHOW_CALL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+        handleIncomingCallIntent(intent)
         if (intent.getBooleanExtra(MonitorService.EXTRA_OPEN_JOKE_OVERLAY_PERMISSION, false)) {
             findViewById<View>(R.id.appRoot).post { setJokeOverlayEnabled(true) }
         }
@@ -2053,6 +2203,38 @@ class MainActivity : AppCompatActivity() {
             it.hasExtra("assistant_feature") || it.hasExtra("assistant_query") || it.hasExtra("assistant_control") || it.hasExtra("feature") || it.hasExtra("name")
         }
         findViewById<View>(R.id.appRoot).post { consumePendingAssistantIntent() }
+    }
+
+    private fun handleIncomingCallIntent(intent: Intent?) {
+        when (intent?.action) {
+            MonitorService.ACTION_ANSWER_CALL -> pendingCallAction = "accept"
+            MonitorService.ACTION_DECLINE_CALL -> pendingCallAction = "decline"
+            MonitorService.ACTION_SHOW_CALL -> return
+            else -> return
+        }
+        if (laptopOnline && pendingCallAction == "decline") {
+            pendingCallAction = ""
+            sendRemoteCallAction("decline", "")
+        } else if (laptopOnline && pendingCallAction == "accept" && ::motionDemoWebView.isInitialized && motionDemoPageReady) {
+            pendingCallAction = ""
+            motionDemoWebView.evaluateJavascript("window.LaptopStatusCall&&window.LaptopStatusCall.accept&&window.LaptopStatusCall.accept()", null)
+        }
+    }
+
+    private fun promptForFullScreenCallPermission() {
+        if (Build.VERSION.SDK_INT < 34 || prefs.getBoolean("fullScreenCallPermissionAsked", false)) return
+        prefs.edit().putBoolean("fullScreenCallPermissionAsked", true).apply()
+        if (getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()) return
+        AlertDialog.Builder(this)
+            .setTitle("Tampilkan panggilan di atas aplikasi lain?")
+            .setMessage("Agar panggilan laptop muncul sebagai pop-up saat aplikasi lain dibuka atau layar terkunci, izinkan notifikasi layar penuh untuk Laptop Status. Notifikasi biasa tetap berfungsi tanpa izin ini.")
+            .setNegativeButton("Nanti", null)
+            .setPositiveButton("Buka pengaturan") { _, _ ->
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
+                }.onFailure { Toast.makeText(this, "Pengaturan panggilan layar penuh tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show() }
+            }
+            .show()
     }
 
     private fun setScreenFullscreen(enabled: Boolean) {
@@ -4290,6 +4472,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun syncWindowsBreakReminderSwitch(enabled: Boolean) {
+        val toggle = findViewById<SwitchCompat>(R.id.windowsBreakReminderSwitch)
+        toggle.isEnabled = laptopOnline
+        if (toggle.isChecked == enabled) return
+        updatingBreakReminderSwitch = true
+        toggle.isChecked = enabled
+        updatingBreakReminderSwitch = false
+    }
+
     private fun confirmDisconnectLaptop() {
         AlertDialog.Builder(this)
             .setTitle("Putuskan dari laptop?")
@@ -4355,7 +4546,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncMonitorService() {
-        val shouldRun = prefs.getBoolean("backgroundMonitor", false)
+        // Keep a lightweight foreground poller while paired so incoming calls can
+        // ring and show their Android call UI even when general monitoring is off.
+        val shouldRun = prefs.getString("address", "").orEmpty().isNotBlank() && prefs.getString("key", "").orEmpty().isNotBlank()
         val serviceIntent = Intent(this, MonitorService::class.java)
         if (shouldRun) ContextCompat.startForegroundService(this, serviceIntent)
         else stopService(serviceIntent)
@@ -4365,11 +4558,20 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (!::prefs.isInitialized) return
         prefs.edit().putBoolean("mainActivityVisible", true).apply()
+        if (prefs.getString("address", "").orEmpty().isNotBlank() && prefs.getString("key", "").orEmpty().isNotBlank()) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                !prefs.getBoolean("callNotificationPermissionAsked", false)) {
+                prefs.edit().putBoolean("callNotificationPermissionAsked", true).apply()
+                callNotificationPermissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            runCatching { syncMonitorService() }
+        }
         if (prefs.getBoolean("backgroundMonitor", false) &&
             (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(this).areNotificationsEnabled()) {
             runCatching { syncMonitorService() }
         }
+        else if (address.isNotBlank() && key.isNotBlank()) runCatching { syncMonitorService() }
         if (prefs.getBoolean("pendingAndroidJokeOverlayPermission", false)) {
             finishJokeOverlayPermission(Settings.canDrawOverlays(this))
         }
@@ -6149,9 +6351,30 @@ class MainActivity : AppCompatActivity() {
         val hadConnection = laptopOnline
         if (!hadConnection) playConnectionChime(success = true)
         if (!hadConnection) logLiveActivity("CONN", "status=online")
+        if (!hadConnection) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                !prefs.getBoolean("callNotificationPermissionAsked", false)) {
+                prefs.edit().putBoolean("callNotificationPermissionAsked", true).apply()
+                callNotificationPermissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else promptForFullScreenCallPermission()
+            runCatching { syncMonitorService() }
+        }
         laptopOnline = true
         connectedHostIsLinux = data.optString("osVersion").contains("linux", ignoreCase = true)
         latestStatusPayload = JSONObject(data.toString()).put("online", true).toString()
+        val breakEnabled = data.optBoolean("breakReminderEnabled", prefs.getBoolean("windowsBreakReminderCached", false))
+        prefs.edit().putBoolean("windowsBreakReminderCached", breakEnabled).apply()
+        syncWindowsBreakReminderSwitch(breakEnabled)
+        if (pendingCallAction.isNotBlank()) {
+            val action = pendingCallAction
+            if (action == "accept" && ::motionDemoWebView.isInitialized && motionDemoPageReady) {
+                pendingCallAction = ""
+                motionDemoWebView.evaluateJavascript("window.LaptopStatusCall&&window.LaptopStatusCall.accept&&window.LaptopStatusCall.accept()", null)
+            } else if (action == "decline") {
+                pendingCallAction = ""
+                sendRemoteCallAction("decline", "")
+            }
+        }
         pendingConnectionDeviceId = null
         laptopOnAcPower = data.optBoolean("onAcPower", false)
         setRemoteControlsEnabled(true)
@@ -6480,6 +6703,7 @@ class MainActivity : AppCompatActivity() {
         if (isConnectionFailureTransition) playConnectionChime(success = false)
         if (recordEvent && wasOnline == true) logLiveActivity("CONN", "status=offline reason=$message", 'W')
         laptopOnline = false
+        syncWindowsBreakReminderSwitch(prefs.getBoolean("windowsBreakReminderCached", false))
         laptopOnAcPower = false
         latestStatusPayload = JSONObject().put("online", false).put("message", message).toString()
         pendingConnectionDeviceId = null

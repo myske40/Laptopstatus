@@ -373,6 +373,114 @@ namespace LaptopStatus
         private static SolidColorBrush Brush(Color color) => new(color);
     }
 
+    internal sealed class IncomingCallPopupWindow : Window
+    {
+        public event EventHandler? AnswerRequested;
+        public event EventHandler? DeclineRequested;
+
+        public IncomingCallPopupWindow(string caller)
+        {
+            Width = 360;
+            Height = 258;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            ShowInTaskbar = false;
+            ShowActivated = true;
+            Topmost = true;
+            var screen = Forms.Screen.FromPoint(Forms.Cursor.Position);
+            var area = screen.WorkingArea;
+            var scale = TrayWindowPlacement.DipScale(screen);
+            Left = area.Right * scale - Width - 22;
+            Top = area.Bottom * scale - Height - 22;
+
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(18),
+                BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(67, 167, 142)),
+                Background = new System.Windows.Media.LinearGradientBrush(Color.FromRgb(23, 68, 60), Color.FromRgb(15, 23, 34), 90),
+                Padding = new Thickness(17),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, Opacity = .55, BlurRadius = 28, ShadowDepth = 7 }
+            };
+            var layout = new Grid();
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var header = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            header.ColumnDefinitions.Add(new ColumnDefinition());
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var headerLabel = new TextBlock { Text = "LAPTOP STATUS  ·  PANGGILAN MASUK", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(114, 228, 191)), VerticalAlignment = VerticalAlignment.Center };
+            header.Children.Add(headerLabel);
+            var close = new Button { Content = "×", Width = 30, Height = 30, FontSize = 20, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Foreground = new SolidColorBrush(Color.FromRgb(169, 183, 199)), Cursor = Cursors.Hand };
+            close.Click += (_, _) => DeclineRequested?.Invoke(this, EventArgs.Empty);
+            Grid.SetColumn(close, 1);
+            header.Children.Add(close);
+            layout.Children.Add(header);
+
+            var avatarRipple = new Border
+            {
+                Width = 72, Height = 72, CornerRadius = new CornerRadius(36), BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(155, 114, 228, 191)), Background = Brushes.Transparent,
+                Opacity = 0, RenderTransformOrigin = new Point(.5, .5), RenderTransform = new ScaleTransform(.78, .78)
+            };
+            var avatar = new Border
+            {
+                Width = 56, Height = 56, CornerRadius = new CornerRadius(28), Background = new SolidColorBrush(Color.FromRgb(114, 228, 191)),
+                Child = new TextBlock { Text = caller.Length == 0 ? "A" : caller[..1].ToUpperInvariant(), FontSize = 25, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(8, 23, 16)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center }
+            };
+            Grid.SetRow(avatar, 1);
+            var avatarStage = new Grid { Margin = new Thickness(0, 0, 0, 5) };
+            avatarStage.Children.Add(avatarRipple);
+            avatarStage.Children.Add(avatar);
+            Grid.SetRow(avatarStage, 1);
+            layout.Children.Add(avatarStage);
+            var text = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 9) };
+            text.Children.Add(new TextBlock { Text = caller, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
+            text.Children.Add(new TextBlock { Text = "Panggilan masuk · menunggu jawaban", FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(169, 183, 199)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) });
+            Grid.SetRow(text, 2);
+            layout.Children.Add(text);
+
+            var actions = new Grid();
+            actions.ColumnDefinitions.Add(new ColumnDefinition());
+            actions.ColumnDefinitions.Add(new ColumnDefinition());
+            var decline = new Button { Content = "Tolak", Height = 44, Margin = new Thickness(0, 0, 6, 0), Background = new SolidColorBrush(Color.FromRgb(56, 35, 43)), BorderBrush = new SolidColorBrush(Color.FromRgb(100, 53, 64)), BorderThickness = new Thickness(1), Foreground = new SolidColorBrush(Color.FromRgb(255, 155, 163)), FontSize = 14, FontWeight = FontWeights.SemiBold, Cursor = Cursors.Hand };
+            decline.Click += (_, _) => DeclineRequested?.Invoke(this, EventArgs.Empty);
+            var answer = new Button { Content = "Angkat", Height = 44, Margin = new Thickness(6, 0, 0, 0), Background = new SolidColorBrush(Color.FromRgb(114, 228, 191)), BorderBrush = Brushes.Transparent, Foreground = new SolidColorBrush(Color.FromRgb(8, 23, 16)), FontSize = 14, FontWeight = FontWeights.Bold, Cursor = Cursors.Hand };
+            answer.Click += (_, _) => AnswerRequested?.Invoke(this, EventArgs.Empty);
+            actions.Children.Add(decline);
+            Grid.SetColumn(answer, 1);
+            actions.Children.Add(answer);
+            Grid.SetRow(actions, 3);
+            layout.Children.Add(actions);
+            card.Child = layout;
+            Content = card;
+            Opacity = 0;
+            Loaded += (_, _) =>
+            {
+                BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+                if (avatarRipple.RenderTransform is ScaleTransform rippleScale)
+                {
+                    var ripple = new Storyboard();
+                    var rippleX = new DoubleAnimation(.78, 1.28, TimeSpan.FromMilliseconds(1450)) { RepeatBehavior = RepeatBehavior.Forever };
+                    var rippleY = new DoubleAnimation(.78, 1.28, TimeSpan.FromMilliseconds(1450)) { RepeatBehavior = RepeatBehavior.Forever };
+                    var rippleOpacity = new DoubleAnimation(.55, 0, TimeSpan.FromMilliseconds(1450)) { RepeatBehavior = RepeatBehavior.Forever };
+                    Storyboard.SetTarget(rippleX, rippleScale); Storyboard.SetTargetProperty(rippleX, new PropertyPath(ScaleTransform.ScaleXProperty));
+                    Storyboard.SetTarget(rippleY, rippleScale); Storyboard.SetTargetProperty(rippleY, new PropertyPath(ScaleTransform.ScaleYProperty));
+                    Storyboard.SetTarget(rippleOpacity, avatarRipple); Storyboard.SetTargetProperty(rippleOpacity, new PropertyPath(OpacityProperty));
+                    ripple.Children.Add(rippleX); ripple.Children.Add(rippleY); ripple.Children.Add(rippleOpacity); ripple.Begin();
+                }
+                card.RenderTransformOrigin = new Point(.5, .5);
+                var scaleTransform = new ScaleTransform(.96, .96);
+                card.RenderTransform = scaleTransform;
+                scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(.96, 1, TimeSpan.FromMilliseconds(300)) { EasingFunction = new BackEase { Amplitude = .12, EasingMode = EasingMode.EaseOut } });
+                scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(.96, 1, TimeSpan.FromMilliseconds(300)) { EasingFunction = new BackEase { Amplitude = .12, EasingMode = EasingMode.EaseOut } });
+            };
+        }
+    }
+
     internal sealed class TrayToastWindow : Window
     {
         private readonly DispatcherTimer _lifetime;

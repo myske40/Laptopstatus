@@ -2,6 +2,8 @@
 
 ![LaptopStatus — kendali laptop dari Android](assets/laptopstatus-banner.svg)
 
+![LaptopStatus 1.18.27 — panggilan Android dan Windows](assets/laptopstatus-release-v1.18.27.svg)
+
 ![LaptopStatus — 100% AI-generated, dibuat dengan bantuan AI](assets/laptopstatus-ai-banner.svg)
 
 **Bahasa Indonesia** | [English](#english)
@@ -31,6 +33,7 @@ Fitur berbeda menurut host yang sedang menjalankan LaptopStatus. Aplikasi Androi
 - Daftar proses Windows dengan pencarian, pengurutan, filter **Semua / Bisa dihentikan / Dilindungi**, pemakaian RAM, dan permintaan untuk menghentikan proses. Proses terlindungi tidak dapat dihentikan dari daftar.
 - Statistik Windows mencakup grafik performa CPU, ringkasan RAM dan proses, rincian modul RAM bila dilaporkan firmware, serta GPU/jaringan bila sensor dan driver menyediakan datanya. Halaman Rincian menampilkan model CPU/GPU, sistem operasi, arsitektur, dan perangkat.
 - Lima aksi memori/RAMMap Windows di menu **Bersihkan cache RAM** pada tab **Detail**: kosongkan working sets, system working set, modified page list, standby list, atau standby priority 0. Aplikasi tidak meminta UAC untuk aksi ini; Windows dapat menolak aksi yang dibatasi izin sistem. Pengosongan memori dapat membuat aplikasi memuat ulang halaman dan terasa lambat sementara.
+- Panggilan suara dua arah Android ↔ Windows melalui WebRTC, dengan layar panggilan berisi status, timer, dan kontrol jawab/tolak/akhiri. Mikrofon dan koneksi jaringan yang mendukung panggilan harus tersedia.
 - Permintaan tampilan layar laptop, pratinjau langsung, layar penuh lanskap, pengiriman teks, serta tombol untuk menghentikan sesi. Secara bawaan Windows meminta persetujuan lokal; akses password LaptopStatus opsional, dibatasi percobaan, dan sesi berhenti otomatis setelah 10 menit.
 - Terminal jarak jauh PowerShell/Command Prompt Windows. Mulai dari tab **Detail → Terminal**; akses memakai password khusus layar LaptopStatus yang disimpan di Windows dan berjalan dengan hak pengguna Windows biasa. Hentikan sesi saat selesai; perintah administrator tetap mengikuti izin Windows.
 - Berbagi file dan clipboard antara Windows dan Android, dengan pemilih file/area seret-lepas di Windows.
@@ -38,7 +41,8 @@ Fitur berbeda menurut host yang sedang menjalankan LaptopStatus. Aplikasi Androi
 - Jadwal daya satu kali dan tiga rutinitas bawaan (matikan malam, tidur siang hari kerja, dan mulai ulang mingguan). Rutinitas perlu aplikasi Windows aktif pada waktunya; jadwal sekali jalan dikelola host Windows.
 - Pengingat istirahat Windows bersifat opsional: setelah 60 menit muncul pengingat; setelah tiga kali diabaikan, pengingat berikutnya memulai countdown shutdown 10 detik yang masih dapat dibatalkan.
 - Riwayat koneksi, baterai, dan aktivitas; troubleshooting koneksi dengan log yang dapat disalin, disimpan, dibagikan, atau dikirim ke PC.
-- Aplikasi Windows dapat disembunyikan ke system tray saat jendela ditutup; tray menyediakan status, akses kembali ke jendela, serta menu keluar. Pengingat istirahat dan notifikasi koneksi/jadwal dapat tampil di Windows.
+- Aplikasi Windows dapat disembunyikan ke system tray saat jendela ditutup; tray menyediakan status, akses kembali ke jendela, serta menu keluar. Popup panggilan masuk menyediakan tombol Tolak dan Angkat. Tray dan popup memakai transisi ringkas; tidak mengganti UI utama aplikasi.
+- Pengingat istirahat dan notifikasi koneksi/jadwal dapat tampil di Windows.
 - Konsol debug Windows adalah alat terpisah untuk menguji API perangkat yang sudah dipasangkan: status, RAM, proses, jadwal/rutinitas, berbagi, layar, RAMMap, Joke, daya, pembukaan Notepad/kalkulator, penghentian LaptopStatus, dan sesi terminal. Permintaan POST menampilkan konfirmasi sebelum dikirim.
 - Kunci aplikasi Windows dengan dua pilihan terpisah: password dan pertanyaan keamanan. Saat aktif, LaptopStatus meminta autentikasi saat berpindah ke aplikasi Windows lain, termasuk aplikasi yang sudah terbuka. Pertanyaan/jawaban dapat diatur dari Android atau Windows. Kedua metode tetap tersimpan setelah restart dan dapat dipakai bersamaan.
 - Mode Joke adalah simulasi layar penuh yang diberi label, dapat dikustomisasi dari Windows, dan berhenti otomatis setelah 30 detik. Ini bukan kendali atau perubahan sistem.
@@ -48,6 +52,7 @@ Fitur berbeda menurut host yang sedang menjalankan LaptopStatus. Aplikasi Androi
 
 - Lima tab: **Perangkat** (status, layar, berbagi, daya), **Riwayat**, **Detail** (memori, hardware, proses, log, terminal), **Jadwal**, dan **Akun**. Tab Detail juga memiliki tombol untuk menutup LaptopStatus di PC.
 - Pemantauan latar belakang dengan notifikasi status, sakelar peringatan baterai rendah dan nada koneksi, tema klasik, animasi gerak, pilihan gaya dan perlambatan animasi toggle, serta Mode Joke overlay opsional.
+- Panggilan suara menampilkan layar panggilan saat aplikasi terbuka, notifikasi foreground saat audio tersambung, dan pengalihan audio ke earpiece dengan sensor kedekatan bila perangkat mendukungnya. Izin mikrofon dan notifikasi diperlukan sesuai alur Android.
 - Panduan awal/Tailscale, pemulihan UI dan animasi lama, pengaturan gaya gerak, dan halaman Tentang.
 - Pintasan launcher dan integrasi AppFunctions untuk membaca status/mencari proses atau membuka halaman. Permintaan tindakan dari Assistant tetap membuka aplikasi dan meminta konfirmasi pengguna; Assistant tidak dapat langsung mematikan laptop, mengakhiri proses, atau mengendalikan layar.
 
@@ -64,7 +69,7 @@ Unduh versi terbaru di halaman **Releases**:
 
 **https://github.com/myske40/Laptopstatus/releases/latest**
 
-README ini menjelaskan fitur di branch `main`. Perbaikan alur koneksi Android setelah tag v1.18.24 dijelaskan di [CHANGELOG.md](CHANGELOG.md); aset APK v1.18.24 pada halaman Releases dibuat sebelum perbaikan tersebut.
+Rilis ini membawa Android **1.18.27** serta aplikasi dan installer Windows **2.11.67**. Host Linux tetap **0.1.0**. Fitur dan batas tiap platform dijelaskan di bawah; riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
 
 | Berkas | Keterangan |
 |---|---|

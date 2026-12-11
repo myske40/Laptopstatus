@@ -125,6 +125,8 @@ namespace LaptopStatus
 
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool PlaySound(string? soundName, IntPtr module, uint flags);
+        [DllImport("winmm.dll", EntryPoint = "PlaySound", SetLastError = true)] private static extern bool PlaySoundFromMemory(IntPtr soundData, IntPtr module, uint flags);
         private bool _allowExit;
         private bool _processRefreshInProgress;
         private int? _armedProcessKillPid;
@@ -166,6 +168,16 @@ namespace LaptopStatus
         private readonly DispatcherTimer _scheduledPowerTimer = new() { Interval = TimeSpan.FromSeconds(1) };
         private readonly DispatcherTimer _breakReminderTimer = new() { Interval = TimeSpan.FromSeconds(1) };
         private bool _breakReminderEnabled;
+        private readonly object _callGate = new();
+        private string _callId = "";
+        private string _callState = "idle";
+        private string _callCaller = "";
+        private string _callSignal = "";
+        private long _callRevision;
+        private bool _callMicrophoneAllowed;
+        private GCHandle _windowsIncomingRingtoneBuffer;
+        private IncomingCallPopupWindow? _incomingCallPopup;
+        private DateTimeOffset _sicnorpDueUtc = DateTimeOffset.MinValue;
         private DateTimeOffset _breakReminderDueUtc;
         private int _breakReminderIgnoredCount;
         private BreakReminderWindow? _breakReminderWindow;
@@ -2320,6 +2332,19 @@ namespace LaptopStatus
                 ClaudeWebView.CoreWebView2.ProcessFailed += (_, args) => Dispatcher.BeginInvoke(new Action(() =>
                     FallBackFromClaudeWebView($"Komponen tampilan berhenti ({args.ProcessFailedKind}). Aplikasi kembali ke tampilan klasik.")));
                 ClaudeWebView.CoreWebView2.WebMessageReceived += ClaudeWebView_WebMessageReceived;
+                ClaudeWebView.CoreWebView2.PermissionRequested += (_, args) =>
+                {
+                    if (args.PermissionKind == Microsoft.Web.WebView2.Core.CoreWebView2PermissionKind.Microphone)
+                    {
+                        var localAppPage = Uri.TryCreate(args.Uri, UriKind.Absolute, out var permissionUri) && permissionUri.IsFile;
+                        var explicitlyRequestedForCall = args.IsUserInitiated || _callMicrophoneAllowed;
+                        args.SavesInProfile = false;
+                        args.State = localAppPage && explicitlyRequestedForCall
+                            ? Microsoft.Web.WebView2.Core.CoreWebView2PermissionState.Allow
+                            : Microsoft.Web.WebView2.Core.CoreWebView2PermissionState.Deny;
+                    }
+                    else args.State = Microsoft.Web.WebView2.Core.CoreWebView2PermissionState.Default;
+                };
                 var htmlPath = Path.Combine(AppContext.BaseDirectory, "Assets", "StatusPerangkatClaude.html");
                 if (!File.Exists(htmlPath)) throw new FileNotFoundException("Aset tampilan Claude tidak ditemukan.", htmlPath);
                 ClaudeWebView.CoreWebView2.NavigationCompleted += async (_, args) =>
@@ -2500,6 +2525,46 @@ namespace LaptopStatus
                         if (root.TryGetProperty("enabled", out var breakReminderEnabled))
                             SetBreakReminderEnabled(breakReminderEnabled.GetBoolean());
                         break;
+                    case "call:start":
+                        lock (_callGate)
+                        {
+                            if (_callState is "ringing" or "active") break;
+                            _callId = Guid.NewGuid().ToString("N"); _callCaller = "windows"; _callState = "ringing"; _callSignal = ""; _callMicrophoneAllowed = true; _callRevision++;
+                        }
+                        ShowTrayToast("Memanggil Android", "Menunggu jawaban di ponsel.", "info", 8000);
+                        await PushClaudeStateAsync();
+                        break;
+                    case "call:answer":
+                        StopWindowsIncomingRingtone();
+                        CloseIncomingCallPopup();
+                        lock (_callGate) { if (_callState == "ringing") { _callState = "active"; _callMicrophoneAllowed = true; _callRevision++; } }
+                        await PushClaudeStateAsync();
+                        break;
+                    case "call:decline":
+                    case "call:end":
+                        StopWindowsIncomingRingtone();
+                        CloseIncomingCallPopup();
+                        lock (_callGate) { if (_callState != "idle") { _callState = "idle"; _callId = ""; _callSignal = ""; _callMicrophoneAllowed = false; _callRevision++; } }
+                        await PushClaudeStateAsync();
+                        break;
+                    case "call:sicnorp":
+                        if (StartSicnorpCountdown(out var sicnorpMessage)) ShowTrayToast("SICNORP", sicnorpMessage, "warn", 10000);
+                        else ShowTrayToast("SICNORP tidak dimulai", sicnorpMessage, "warn", 7000);
+                        await PushClaudeStateAsync();
+                        break;
+                    case "call:cancel-sicnorp":
+                        var cancelPassword = root.TryGetProperty("password", out var cancelPasswordValue) ? cancelPasswordValue.GetString() ?? "" : "";
+                        var cancelResult = CancelSicnorpCountdown(cancelPassword);
+                        await PushClaudeNoticeAsync(cancelResult ? "Shutdown SICNORP dibatalkan." : "Kata sandi salah atau hitung mundur tidak aktif.");
+                        await PushClaudeStateAsync();
+                        break;
+                    case "call:signal":
+                        if (root.TryGetProperty("signal", out var callSignal))
+                        {
+                            lock (_callGate) { _callSignal = callSignal.GetRawText(); _callRevision++; }
+                            await PushClaudeStateAsync();
+                        }
+                        break;
                     case "joke:save":
                         JokeMessageBox.Text = root.TryGetProperty("message", out var jokeMessage) ? jokeMessage.GetString() ?? "" : "";
                         JokeBackgroundHexBox.Text = root.TryGetProperty("color", out var jokeColor) ? jokeColor.GetString() ?? "" : "";
@@ -2630,6 +2695,13 @@ namespace LaptopStatus
                 chimes = _connectionChimesEnabled,
                 androidJoke = _androidJokeNotificationEnabled,
                 breakReminderEnabled = _breakReminderEnabled,
+                sicnorpRemainingSeconds = SicnorpRemainingSeconds(),
+                sicnorpDueEpochMs = _sicnorpDueUtc > DateTimeOffset.UtcNow ? _sicnorpDueUtc.ToUnixTimeMilliseconds() : 0,
+                callId = _callId,
+                callState = _callState,
+                callCaller = _callCaller,
+                callSignal = _callSignal,
+                callRevision = _callRevision,
                 screenAccessEnabled = _screenPasswordAccessEnabled,
                 appLockEnabled = _appLockEnabled,
                 appLockPasswordEnabled = _passwordAppLockEnabled,
@@ -4384,6 +4456,8 @@ namespace LaptopStatus
                 var maximumBodyBytes = method == "POST" && path.StartsWith("/api/share/file?", StringComparison.Ordinal)
                     ? MaximumSharedFileBytes
                     : method == "POST" && path == "/api/share/clipboard" ? 128 * 1024
+                    : method == "POST" && path == "/api/settings/break-reminder" ? 4096
+                    : method == "POST" && path.StartsWith("/api/call", StringComparison.Ordinal) ? 65536
                     : method == "POST" && (path == "/api/shell/start"
                         || path.StartsWith("/api/shell/input?", StringComparison.Ordinal)
                         || path.StartsWith("/api/shell/stop?", StringComparison.Ordinal)) ? 16 * 1024
@@ -4726,7 +4800,10 @@ namespace LaptopStatus
                     status = 200;
                     var windowsJokeActive = _jokeWindow?.IsVisible == true;
                     var androidJokeTriggerActive = DateTimeOffset.UtcNow < _androidJokeTriggerUntilUtc;
+                    string callId, callState, callCaller, callSignal; long callRevision;
+                    lock (_callGate) { callId = _callId; callState = _callState; callCaller = _callCaller; callSignal = _callSignal; callRevision = _callRevision; }
                     var data = new { deviceId = _deviceId, deviceName = _deviceName, manufacturer = _manufacturer, model = _model, macAddress = _macAddress,
+                        callId, callState, callCaller, callSignal, callRevision,
                         online = true, cpuPercent = Math.Round(_cpu), ramPercent = Math.Round(_ram), batteryPercent = _battery, onAcPower = IsOnAcPower(),
                         cpuTemperatureC = _hardwareSnapshot.CpuTemperatureC, gpuUsagePercent = _hardwareSnapshot.GpuUsagePercent,
                         gpuTemperatureC = _hardwareSnapshot.GpuTemperatureC, fanRpm = _hardwareSnapshot.FanRpm,
@@ -4744,6 +4821,9 @@ namespace LaptopStatus
                         appLockQuestion = _screenAccessQuestion,
                         screenPasswordAccessEnabled = _screenPasswordAccessEnabled,
                         jokeActive = windowsJokeActive,
+                        breakReminderEnabled = _breakReminderEnabled,
+                        sicnorpRemainingSeconds = SicnorpRemainingSeconds(),
+                        sicnorpDueEpochMs = _sicnorpDueUtc > DateTimeOffset.UtcNow ? _sicnorpDueUtc.ToUnixTimeMilliseconds() : 0,
                         androidJokeTriggerActive,
                         androidJokeNotificationEnabled = _androidJokeNotificationEnabled,
                         androidJokeNotificationMessage = _jokeSettings.Message,
@@ -4755,6 +4835,125 @@ namespace LaptopStatus
                         screenControlActive = _screenControlActive, screenControlPending = _screenControlPending,
                         screenPort = ScreenPort, updatedAt = DateTimeOffset.Now };
                     responseBytes = JsonSerializer.SerializeToUtf8Bytes(data);
+                }
+                else if (secure && method == "POST" && path == "/api/settings/break-reminder")
+                {
+                    try
+                    {
+                        using var settingRequest = JsonDocument.Parse(requestBody);
+                        if (!settingRequest.RootElement.TryGetProperty("enabled", out var enabledValue)
+                            || enabledValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        {
+                            status = 400;
+                            responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"invalid_enabled_value\"}");
+                        }
+                        else
+                        {
+                            var enabled = enabledValue.GetBoolean();
+                            await Dispatcher.InvokeAsync(() => SetBreakReminderEnabled(enabled));
+                            await Dispatcher.InvokeAsync(() => RecordWindowsHistory($"Pengingat istirahat {(enabled ? "diaktifkan" : "dimatikan")} dari Android."));
+                            await PushClaudeStateAsync();
+                            status = 200;
+                            responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { ok = true, breakReminderEnabled = enabled });
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        status = 400;
+                        responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"invalid_json\"}");
+                    }
+                }
+                else if (secure && authenticatedClient && path.StartsWith("/api/call", StringComparison.Ordinal))
+                {
+                    var action = QueryValue(path, "action");
+                    var notifyIncoming = false;
+                    lock (_callGate)
+                    {
+                        if (method == "GET" && action == "state")
+                        {
+                            status = 200;
+                            responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { id = _callId, state = _callState, caller = _callCaller, signal = _callSignal, revision = _callRevision });
+                        }
+                        else if (method == "POST" && action == "invite")
+                        {
+                            if (_callState is "ringing" or "active")
+                            {
+                                status = 409;
+                                responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"call_already_active\"}");
+                            }
+                            else
+                            {
+                                _callId = Guid.NewGuid().ToString("N"); _callCaller = QueryValue(path, "from").Equals("android", StringComparison.OrdinalIgnoreCase) ? "android" : "windows";
+                                _callState = "ringing"; _callSignal = ""; _callMicrophoneAllowed = true; _callRevision++; notifyIncoming = _callCaller == "android";
+                                status = 200;
+                                responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { id = _callId, state = _callState, caller = _callCaller, revision = _callRevision });
+                            }
+                        }
+                        else if (method == "POST" && action is "accept" or "decline" or "end")
+                        {
+                            if (action is "accept" or "decline" or "end") _ = Dispatcher.BeginInvoke(new Action(() => { StopWindowsIncomingRingtone(); CloseIncomingCallPopup(); }));
+                            var requestedId = QueryValue(path, "id");
+                            if (_callId.Length == 0 || (requestedId.Length > 0 && requestedId != _callId))
+                            { status = 404; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"call_not_found\"}"); }
+                            else
+                            {
+                                _callState = action == "accept" ? "active" : "idle";
+                                _callMicrophoneAllowed = _callState == "active";
+                                if (_callState == "idle") { _callId = ""; _callSignal = ""; }
+                                _callRevision++;
+                                status = 200; responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { ok = true, id = _callId, state = _callState, revision = _callRevision });
+                            }
+                        }
+                        else if (method == "POST" && action == "signal")
+                        {
+                            try
+                            {
+                                using var signal = JsonDocument.Parse(requestBody);
+                                _callSignal = signal.RootElement.GetRawText(); _callRevision++;
+                                status = 200; responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { ok = true, revision = _callRevision });
+                            }
+                            catch (JsonException) { status = 400; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"invalid_json\"}"); }
+                        }
+                        else if (method == "POST" && action == "sicnorp")
+                        {
+                            if (_callState != "active") { status = 409; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"call_not_active\",\"message\":\"SICNORP hanya tersedia saat panggilan tersambung.\"}"); }
+                            else if (!_screenPasswordAccessEnabled) { status = 409; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"cancel_password_required\",\"message\":\"Atur kata sandi akses layar Windows agar hitung mundur bisa dibatalkan.\"}"); }
+                            else if (_sicnorpDueUtc > DateTimeOffset.UtcNow) { status = 409; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"sicnorp_already_running\"}"); }
+                            else
+                            {
+                                try
+                                {
+                                    StartPowerCommand("/s /t 10"); _sicnorpDueUtc = DateTimeOffset.UtcNow.AddSeconds(10);
+                                    _ = Dispatcher.BeginInvoke(new Action(() => RecordWindowsHistory("SICNORP memulai hitung mundur shutdown 10 detik.")));
+                                    _callRevision++; status = 200;
+                                    responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { ok = true, state = _callState, id = _callId, sicnorpRemainingSeconds = SicnorpRemainingSeconds(), sicnorpDueEpochMs = _sicnorpDueUtc.ToUnixTimeMilliseconds(), revision = _callRevision });
+                                }
+                                catch (Exception ex) { status = 500; responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { error = "shutdown_rejected", message = ex.Message }); }
+                            }
+                        }
+                        else if (method == "POST" && action == "cancel-sicnorp")
+                        {
+                            string cancelPassword = "";
+                            try { using var cancelDoc = JsonDocument.Parse(requestBody); cancelPassword = cancelDoc.RootElement.TryGetProperty("password", out var pwd) ? pwd.GetString() ?? "" : ""; }
+                            catch (JsonException) { }
+                            if (_sicnorpDueUtc <= DateTimeOffset.UtcNow || !VerifyScreenAccessPassword(cancelPassword))
+                            { status = 403; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"cancel_rejected\",\"message\":\"Kata sandi salah atau hitung mundur tidak aktif.\"}"); }
+                            else
+                            {
+                                try
+                                {
+                                    StartPowerCommand("/a"); _sicnorpDueUtc = DateTimeOffset.MinValue;
+                                    _ = Dispatcher.BeginInvoke(new Action(() => RecordWindowsHistory("Hitung mundur shutdown SICNORP dibatalkan dengan kata sandi.")));
+                                    _callRevision++; status = 200;
+                                    responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { ok = true, state = _callState, id = _callId, sicnorpRemainingSeconds = 0, sicnorpDueEpochMs = 0, revision = _callRevision });
+                                }
+                                catch (Exception ex) { status = 500; responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { error = "cancel_rejected", message = ex.Message }); }
+                            }
+                        }
+                        else { status = 404; responseBytes = Encoding.UTF8.GetBytes("{\"error\":\"call_route_not_found\"}"); }
+                    }
+                    if (notifyIncoming) _ = Dispatcher.BeginInvoke(() => { StartWindowsIncomingRingtone(); ShowIncomingCallPopup(); });
+                    _ = Dispatcher.BeginInvoke(new Action(async () => await PushClaudeStateAsync()));
                 }
                 else if (secure && method == "GET" && path == "/api/memory")
                 {
@@ -5225,6 +5424,137 @@ namespace LaptopStatus
         private static void StartPowerCommand(string arguments)
         {
             Process.Start(new ProcessStartInfo("shutdown.exe", arguments) { UseShellExecute = false, CreateNoWindow = true });
+        }
+
+        private void StartWindowsIncomingRingtone()
+        {
+            StopWindowsIncomingRingtone();
+            var wave = CreateWindowsIncomingRingtoneWave();
+            _windowsIncomingRingtoneBuffer = GCHandle.Alloc(wave, GCHandleType.Pinned);
+            _ = PlaySoundFromMemory(_windowsIncomingRingtoneBuffer.AddrOfPinnedObject(), IntPtr.Zero,
+                0x00000001u | 0x00000004u | 0x00000008u); // async, memory buffer, loop
+        }
+
+        private void StopWindowsIncomingRingtone()
+        {
+            _ = PlaySound(null, IntPtr.Zero, 0x00000040u);
+            if (_windowsIncomingRingtoneBuffer.IsAllocated) _windowsIncomingRingtoneBuffer.Free();
+        }
+
+        private static byte[] CreateWindowsIncomingRingtoneWave()
+        {
+            const int sampleRate = 24000;
+            const double duration = 3.0;
+            var sampleCount = (int)(sampleRate * duration);
+            using var stream = new MemoryStream(44 + sampleCount * 2);
+            using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+            writer.Write(Encoding.ASCII.GetBytes("RIFF")); writer.Write(36 + sampleCount * 2);
+            writer.Write(Encoding.ASCII.GetBytes("WAVEfmt ")); writer.Write(16); writer.Write((short)1);
+            writer.Write((short)1); writer.Write(sampleRate); writer.Write(sampleRate * 2);
+            writer.Write((short)2); writer.Write((short)16); writer.Write(Encoding.ASCII.GetBytes("data")); writer.Write(sampleCount * 2);
+            for (var i = 0; i < sampleCount; i++)
+            {
+                var time = (double)i / sampleRate;
+                var frequency = time switch
+                {
+                    >= 0.08 and < 0.26 => 587.33,
+                    >= 0.30 and < 0.52 => 783.99,
+                    >= 0.62 and < 0.80 => 587.33,
+                    >= 0.84 and < 1.20 => 783.99,
+                    _ => 0.0
+                };
+                var level = 0.0;
+                if (frequency > 0)
+                {
+                    var noteStart = time switch { < 0.26 => 0.08, < 0.52 => 0.30, < 0.80 => 0.62, _ => 0.84 };
+                    var noteEnd = time switch { < 0.26 => 0.26, < 0.52 => 0.52, < 0.80 => 0.80, _ => 1.20 };
+                    var edge = Math.Min((time - noteStart) / 0.012, (noteEnd - time) / 0.035);
+                    var envelope = Math.Clamp(edge, 0, 1);
+                    var phase = 2 * Math.PI * frequency * time;
+                    level = (Math.Sin(phase) * 0.20 + Math.Sin(phase * 2) * 0.035) * envelope;
+                }
+                writer.Write((short)Math.Clamp((int)(level * short.MaxValue), short.MinValue, short.MaxValue));
+            }
+            writer.Flush();
+            return stream.ToArray();
+        }
+
+        private void ShowIncomingCallPopup()
+        {
+            if (IsActive && IsVisible && WindowState != WindowState.Minimized) return;
+            CloseIncomingCallPopup();
+            var popup = new IncomingCallPopupWindow("Android");
+            _incomingCallPopup = popup;
+            popup.AnswerRequested += async (_, _) =>
+            {
+                CloseIncomingCallPopup();
+                if (!_claudeWebViewReady)
+                {
+                    _ = RevealMainWindowAsync("device");
+                    return;
+                }
+                await ExecuteClaudeScriptAsync("window.LaptopStatusCall&&window.LaptopStatusCall.accept&&window.LaptopStatusCall.accept()");
+            };
+            popup.DeclineRequested += async (_, _) =>
+            {
+                CloseIncomingCallPopup();
+                StopWindowsIncomingRingtone();
+                lock (_callGate)
+                {
+                    if (_callState != "ringing" || _callCaller != "android") return;
+                    _callState = "idle"; _callId = ""; _callSignal = ""; _callMicrophoneAllowed = false; _callRevision++;
+                }
+                await PushClaudeStateAsync();
+            };
+            popup.Closed += (_, _) => { if (ReferenceEquals(_incomingCallPopup, popup)) _incomingCallPopup = null; };
+            popup.Show();
+        }
+
+        private void CloseIncomingCallPopup()
+        {
+            var popup = _incomingCallPopup;
+            _incomingCallPopup = null;
+            if (popup is { IsVisible: true }) popup.Close();
+        }
+
+        private int SicnorpRemainingSeconds()
+        {
+            lock (_callGate) return _sicnorpDueUtc <= DateTimeOffset.UtcNow ? 0 : Math.Clamp((int)Math.Ceiling((_sicnorpDueUtc - DateTimeOffset.UtcNow).TotalSeconds), 0, 10);
+        }
+
+        private bool StartSicnorpCountdown(out string message)
+        {
+            lock (_callGate)
+            {
+                if (_callState != "active") { message = "SICNORP hanya tersedia saat panggilan tersambung."; return false; }
+                if (!_screenPasswordAccessEnabled) { message = "Atur kata sandi akses layar Windows agar hitung mundur bisa dibatalkan."; return false; }
+                if (_sicnorpDueUtc > DateTimeOffset.UtcNow) { message = "Hitung mundur SICNORP sudah berjalan."; return false; }
+                try
+                {
+                    StartPowerCommand("/s /t 10");
+                    _sicnorpDueUtc = DateTimeOffset.UtcNow.AddSeconds(10);
+                    message = "Laptop akan mati dalam 10 detik. Pembatalan memerlukan kata sandi akses layar Windows.";
+                    RecordWindowsHistory("SICNORP memulai hitung mundur shutdown 10 detik.");
+                    return true;
+                }
+                catch (Exception ex) { message = $"Windows menolak shutdown: {ex.Message}"; return false; }
+            }
+        }
+
+        private bool CancelSicnorpCountdown(string password)
+        {
+            lock (_callGate)
+            {
+                if (_sicnorpDueUtc <= DateTimeOffset.UtcNow || !VerifyScreenAccessPassword(password)) return false;
+                try
+                {
+                    StartPowerCommand("/a");
+                    _sicnorpDueUtc = DateTimeOffset.MinValue;
+                    RecordWindowsHistory("Hitung mundur shutdown SICNORP dibatalkan dengan kata sandi.");
+                    return true;
+                }
+                catch { return false; }
+            }
         }
 
         private static List<ScheduledRoutine> CreateDefaultScheduledRoutines() => new()

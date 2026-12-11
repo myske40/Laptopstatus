@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.laptopstatus"
         minSdk = 24
         targetSdk = 36
-        versionCode = 72
-        versionName = "1.18.24"
+        versionCode = 75
+        versionName = "1.18.27"
     }
 
     buildTypes {

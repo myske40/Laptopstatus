@@ -8,13 +8,18 @@ import android.app.Service
 import android.content.Intent
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.media.AudioAttributes
+import android.media.Ringtone
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.app.Person
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -29,6 +34,10 @@ import java.util.concurrent.TimeUnit
 class MonitorService : Service() {
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     @Volatile private var lastMonitorNotificationText = ""
+    @Volatile private var incomingCallRingtone: Ringtone? = null
+    private var fullStatusCycle = 0
+    private var lastDeviceStatus: JSONObject? = null
+    private var lastDiscoveryAtMillis = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -48,48 +57,83 @@ class MonitorService : Service() {
         val serviceTypes = if (Build.VERSION.SDK_INT >= 34)
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         else ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        val monitorEnabled = prefs.getBoolean("backgroundMonitor", false)
         ServiceCompat.startForeground(this, MONITOR_NOTIFICATION_ID,
-            monitoringNotification("Menghubungkan ke laptop", "Notifikasi status Laptop Status aktif."), serviceTypes)
-        scheduler.scheduleWithFixedDelay(::checkLaptop, 0, 15, TimeUnit.SECONDS)
+            monitoringNotification(if (monitorEnabled) "Menghubungkan ke laptop" else "Siaga untuk panggilan laptop",
+                if (monitorEnabled) "Pemantauan laptop di latar belakang aktif." else "Panggilan masuk tetap dipantau saat perangkat terpasang."), serviceTypes)
+        // Fetch lightweight call state every second; device metrics refresh less often.
+        scheduler.scheduleWithFixedDelay(::checkLaptop, 0, 1, TimeUnit.SECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!getSharedPreferences("connection", MODE_PRIVATE).getBoolean("backgroundMonitor", false)) {
+        val prefs = getSharedPreferences("connection", MODE_PRIVATE)
+        if (prefs.getString("address", "").isNullOrBlank() || prefs.getString("key", "").isNullOrBlank()) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        NotificationManagerCompat.from(this).notify(MONITOR_NOTIFICATION_ID,
-            monitoringNotification("Menghubungkan ke laptop", "Notifikasi status Laptop Status aktif."))
+        if (prefs.getBoolean("backgroundMonitor", false)) NotificationManagerCompat.from(this).notify(MONITOR_NOTIFICATION_ID,
+            monitoringNotification("Menghubungkan ke laptop", "Pemantauan laptop di latar belakang aktif."))
         return START_STICKY
     }
 
     private fun checkLaptop() {
         val prefs = getSharedPreferences("connection", MODE_PRIVATE)
-        if (!prefs.getBoolean("backgroundMonitor", false)) return
         val address = prefs.getString("address", "").orEmpty()
         val key = prefs.getString("key", "").orEmpty()
         if (address.isBlank() || key.isBlank()) return
 
         var online = false
-        var name = "Laptop"
+        var name = prefs.getString("deviceName", "Laptop").orEmpty().ifBlank { "Laptop" }
         var status: JSONObject? = null
         try {
             val fingerprint = prefs.getString("fingerprint", "").orEmpty()
-            val data = try {
-                requestStatus(address, key, fingerprint)
+            var host = address
+            val callState = try {
+                requestCallState(host, key, fingerprint)
             } catch (_: Exception) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastDiscoveryAtMillis < 30_000L) throw IllegalStateException("Laptop belum terjangkau.")
+                lastDiscoveryAtMillis = now
                 val lan = discoverPairedLaptopOnLan(prefs.getString("activeDeviceId", "").orEmpty(), fingerprint)
                     ?: throw IllegalStateException("Laptop belum terjangkau melalui jaringan saat ini.")
-                val recovered = requestStatus(lan, key, fingerprint)
+                val recovered = requestCallState(lan, key, fingerprint)
+                host = lan
                 prefs.edit().putString("address", lan).apply()
                 recovered
             }
-            status = data.second
-            online = status.optBoolean("online", true)
-            name = status.optString("deviceName", "Laptop")
-            updateAndroidJokeOverlay(prefs, status)
-            if (online) LaptopBatteryAlerts.checkAndNotify(this, status)
-        } catch (_: Exception) { }
+            online = true
+            val callId = callState.optString("id")
+            val currentCallState = callState.optString("state", "idle")
+            val caller = callState.optString("caller")
+            if (++fullStatusCycle >= 5) {
+                fullStatusCycle = 0
+                if (!prefs.getBoolean("mainActivityVisible", false)) {
+                    runCatching { requestStatus(host, key, fingerprint).second }.getOrNull()?.let { metrics ->
+                        lastDeviceStatus = metrics
+                        LaptopBatteryAlerts.checkAndNotify(this, metrics)
+                    }
+                }
+            }
+            status = lastDeviceStatus?.let { JSONObject(it.toString()) }
+            status?.let { metrics ->
+                    name = metrics.optString("deviceName", name)
+                    updateAndroidJokeOverlay(prefs, metrics)
+            }
+            status = (status ?: JSONObject()).put("callId", callId)
+                .put("callState", currentCallState).put("callCaller", caller).put("online", online)
+            if (online && currentCallState == "ringing" && caller == "windows") {
+                if (prefs.getBoolean("mainActivityVisible", false)) startIncomingCallRingtone()
+                else stopIncomingCallRingtone()
+                postIncomingCall(callId, name)
+            } else {
+                stopIncomingCallRingtone()
+                NotificationManagerCompat.from(this).cancel(INCOMING_CALL_NOTIFICATION_ID)
+            }
+        } catch (_: Exception) {
+            online = false
+            stopIncomingCallRingtone()
+            NotificationManagerCompat.from(this).cancel(INCOMING_CALL_NOTIFICATION_ID)
+        }
 
         if (prefs.getBoolean("backgroundMonitor", false))
             postMonitoringStatus(name, online, status)
@@ -107,6 +151,12 @@ class MonitorService : Service() {
         }
         return host to result
     }
+
+    private fun requestCallState(host: String, token: String, fingerprint: String): JSONObject =
+        PinnedTls.withConnection(host, 8765, "/api/call?action=state", "GET", token, fingerprint) { connection ->
+            if (connection.responseCode != 200) throw IllegalStateException("Laptop belum merespons status panggilan.")
+            JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        }
 
     private fun updateAndroidJokeOverlay(prefs: android.content.SharedPreferences, status: JSONObject) {
         val active = status.optBoolean("jokeActive", false)
@@ -221,6 +271,62 @@ class MonitorService : Service() {
         catch (_: SecurityException) { }
     }
 
+    private fun postIncomingCall(callId: String, name: String) {
+        if (callId.isBlank() || (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)) return
+        val prefs = getSharedPreferences("connection", MODE_PRIVATE)
+        if (prefs.getBoolean("mainActivityVisible", false)) {
+            NotificationManagerCompat.from(this).cancel(INCOMING_CALL_NOTIFICATION_ID)
+            return
+        }
+        val show = Intent(this, MainActivity::class.java).setAction(ACTION_SHOW_CALL).putExtra(EXTRA_CALL_ID, callId)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val answer = Intent(this, MainActivity::class.java).setAction(ACTION_ANSWER_CALL).putExtra(EXTRA_CALL_ID, callId)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val decline = Intent(this, MainActivity::class.java).setAction(ACTION_DECLINE_CALL).putExtra(EXTRA_CALL_ID, callId)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val showIntent = PendingIntent.getActivity(this, 4209, show, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val answerIntent = PendingIntent.getActivity(this, 4210, answer, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val declineIntent = PendingIntent.getActivity(this, 4211, decline, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val person = Person.Builder().setName(name).setImportant(true).build()
+        val builder = NotificationCompat.Builder(this, CALL_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_laptop)
+            .setContentTitle("Panggilan masuk")
+            .setContentText("$name ingin berbicara")
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(showIntent)
+            .setFullScreenIntent(showIntent, true)
+        if (Build.VERSION.SDK_INT >= 31) builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, declineIntent, answerIntent))
+        runCatching { NotificationManagerCompat.from(this).notify(INCOMING_CALL_NOTIFICATION_ID, builder.build()) }
+    }
+
+    private fun startIncomingCallRingtone() {
+        val current = incomingCallRingtone
+        if (current?.isPlaying == true) return
+        stopIncomingCallRingtone()
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) ?: return
+        runCatching {
+            RingtoneManager.getRingtone(this, uri)?.also { ringtone ->
+                ringtone.audioAttributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                if (Build.VERSION.SDK_INT >= 28) ringtone.isLooping = true
+                incomingCallRingtone = ringtone
+                ringtone.play()
+            }
+        }
+    }
+
+    private fun stopIncomingCallRingtone() {
+        runCatching { incomingCallRingtone?.stop() }
+        incomingCallRingtone = null
+    }
+
     private fun postMonitoringStatus(name: String, online: Boolean, status: JSONObject?) {
         val metrics = buildList {
             status?.optDouble("cpuPercent", Double.NaN)?.takeIf { it.isFinite() && it in 0.0..100.0 }
@@ -275,11 +381,20 @@ class MonitorService : Service() {
             manager.createNotificationChannel(NotificationChannel(EVENT_CHANNEL_ID, "Status laptop", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Status koneksi, pemantauan, dan peringatan baterai laptop"
             })
+            manager.createNotificationChannel(NotificationChannel(CALL_CHANNEL_ID, "Panggilan Laptop Status", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Panggilan suara masuk dari Laptop Status"
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            })
         }
     }
 
     override fun onDestroy() {
         scheduler.shutdownNow()
+        stopIncomingCallRingtone()
         AndroidJokeOverlay.dismiss()
         super.onDestroy()
     }
@@ -293,6 +408,12 @@ class MonitorService : Service() {
         private const val JOKE_NOTIFICATION_ID = 4201
         private const val JOKE_OVERLAY_CHANNEL_ID = "android_joke_overlay_permission"
         private const val JOKE_OVERLAY_PERMISSION_NOTIFICATION_ID = 4204
+        private const val CALL_CHANNEL_ID = "laptop_status_calls_v3"
+        private const val INCOMING_CALL_NOTIFICATION_ID = 4210
+        const val EXTRA_CALL_ID = "call_id"
+        const val ACTION_ANSWER_CALL = "com.example.laptopstatus.action.ANSWER_CALL"
+        const val ACTION_DECLINE_CALL = "com.example.laptopstatus.action.DECLINE_CALL"
+        const val ACTION_SHOW_CALL = "com.example.laptopstatus.action.SHOW_CALL"
         const val EXTRA_OPEN_JOKE_OVERLAY_PERMISSION = "open_joke_overlay_permission"
     }
 }
