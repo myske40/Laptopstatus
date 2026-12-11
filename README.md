@@ -8,6 +8,30 @@
 
 [🧭 Peta koneksi repo](ARCHITECTURE.md) · [Buka easter egg SVG](assets/troll_easter_egg.svg)
 
+### Pusat visual diagram
+
+Diagram arsitektur repo berpusat pada easter egg SVG yang menghubungkan dokumentasi ke komponen Android, Windows, Linux, panggilan, dan jaringan. SVG ini hanya elemen visual dokumentasi; tidak menjadi dependensi aplikasi.
+
+```mermaid
+flowchart LR
+  troll["Troll Easter Egg SVG<br/>assets/troll_easter_egg.svg"]
+  map["Peta koneksi<br/>ARCHITECTURE.md"]
+  android["Android controller<br/>MainActivity · CallForegroundService"]
+  windows["Windows host<br/>MainWindow · Tray · Call UI"]
+  linux["Linux host<br/>Daemon · Tray"]
+  network["TLS · WebRTC · Tailscale · Cloudflare"]
+  troll --> map
+  map --> android
+  map --> windows
+  map --> linux
+  android <--> network
+  network <--> windows
+  troll -. "easter egg visual" .-> android
+  troll -. "easter egg visual" .-> windows
+```
+
+Diagram lengkap dengan tautan langsung ke file sumber ada di [ARCHITECTURE.md](ARCHITECTURE.md).
+
 **Bahasa Indonesia** | [English](#english)
 
 ---
