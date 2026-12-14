@@ -17,7 +17,7 @@
     liveCallPayload = d || liveCallPayload;
     const overlay = ensureCallOverlay(), state = d.callState || 'idle', caller = d.callCaller || '';
     const due = Number(d.sicnorpDueEpochMs) || 0, seconds = due > Date.now() ? Math.ceil((due - Date.now()) / 1000) : 0;
-    const active = state === 'active', ringing = state === 'ringing', incoming = ringing && caller !== side, countdownActive = seconds > 0;
+    const active = state === 'active', ringing = state === 'ringing', incoming = ringing && caller === (side === 'android' ? 'windows' : 'android'), countdownActive = seconds > 0;
     if (state !== 'idle') callUiError = '';
     overlay.hidden = !(active || ringing || countdownActive || callUiError);
     const screen = overlay.querySelector('.call');

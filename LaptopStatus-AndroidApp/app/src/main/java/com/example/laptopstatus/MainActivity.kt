@@ -1703,8 +1703,15 @@ class MainActivity : AppCompatActivity() {
     private fun sendRemoteCallAction(action: String, payload: String) {
         if (!laptopOnline) { Toast.makeText(this, "Hubungkan laptop sebelum menelepon.", Toast.LENGTH_LONG).show(); return }
         val currentCall = runCatching { JSONObject(latestStatusPayload) }.getOrElse { JSONObject() }
-        val callId = currentCall.optString("callId", "")
+        val callId = if (action == "invite") "" else currentCall.optString("callId", "")
         val callCaller = currentCall.optString("callCaller", "").ifBlank { prefs.getString("lastObservedCallCaller", "").orEmpty() }
+        if (action == "invite") {
+            currentCall.put("callState", "ringing")
+                .put("callCaller", "android")
+                .put("callId", "")
+            latestStatusPayload = currentCall.toString()
+            publishMotionDemoStatus()
+        }
         if (action in setOf("decline", "end") && callId.isNotBlank()) {
             prefs.edit().putString("localCallClosingId", callId).putString("localCallClosingAction", action)
                 .putLong("localCallClosingAt", System.currentTimeMillis()).apply()
@@ -1740,6 +1747,8 @@ class MainActivity : AppCompatActivity() {
                     val current = JSONObject(latestStatusPayload)
                     if (action != "signal") current.put("callState", result.optString("state", if (action == "end" || action == "decline") "idle" else "ringing"))
                     if (result.has("id")) current.put("callId", result.optString("id"))
+                    if (action == "invite") current.put("callCaller", result.optString("caller", "android"))
+                    if (action in setOf("decline", "end")) current.put("callId", "")
                     if (result.has("revision")) current.put("callRevision", result.optLong("revision"))
                     if (result.has("sicnorpDueEpochMs")) current.put("sicnorpDueEpochMs", result.optLong("sicnorpDueEpochMs"))
                     latestStatusPayload = current.toString()
