@@ -108,7 +108,7 @@ nav button{min-width:0;padding:0;height:42px;border:0;background:0;position:rela
 <div class="ph" id="ph">
 <section class="scr" id="splash"><svg viewBox="0 0 120 100"><path pathLength="1" d="M24 36h72a4 4 0 0 1 4 4v34H20V40a4 4 0 0 1 4-4z"/><path pathLength="1" d="M8 84h104"/><path class="a1" pathLength="1" d="M46 22a20 20 0 0 1 28 0"/><path class="a2" pathLength="1" d="M36 12a34 34 0 0 1 48 0"/><path class="a3" pathLength="1" d="M26 2a48 48 0 0 1 68 0"/></svg><div class="wm" id="wm"></div></section>
 <section class="scr" id="conn"><h1>Cari laptop</h1><p class="dim">Satu jaringan Wi-Fi dengan laptop.</p>
-<div class="radar"><i></i><i></i><i></i><div class="sweep"></div><div class="core"></div><div class="blip" id="blip"></div></div>
+<div class="radar" role="button" tabindex="0" aria-label="Radar cari laptop"><i></i><i></i><i></i><div class="sweep"></div><div class="core"></div><div class="blip" id="blip"></div></div>
 <div class="exp found" id="found"><b>LAPTOP-ARYA</b><span class="dim">192.168.1.14 &middot; Windows 11</span></div>
 <div class="lk"><button class="gh" id="qrb">Pindai QR</button><button class="gh" id="mb">Atur manual</button></div>
 <div class="exp man" id="man"><input class="inp" placeholder="Alamat laptop"><input class="inp" placeholder="Kunci pairing"><button class="gh" id="mgo" style="width:100%;margin-top:4px">Sambungkan</button></div>
@@ -250,3 +250,4 @@ $('#scrim').onclick=closeS;intro();
 })();
 </script>
 <script src="process-live-ui.js"></script><script src="call-voice.js"></script>
+<script src="guide-trigger.js"></script>

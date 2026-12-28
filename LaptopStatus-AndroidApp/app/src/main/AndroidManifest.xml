@@ -63,6 +63,8 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity android:name=".PanduanActivity" android:exported="false" />
+
         <service
             android:name=".LaptopStatusAppFunctionService"
             android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"

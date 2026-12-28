@@ -299,6 +299,21 @@ class MainActivity : AppCompatActivity() {
             it.hasExtra("assistant_feature") || it.hasExtra("assistant_query") || it.hasExtra("assistant_control") || it.hasExtra("feature") || it.hasExtra("name")
         }
         setContentView(R.layout.activity_main)
+        var radarTapCount = 0
+        var lastRadarTap = 0L
+        findViewById<View>(R.id.discoveryRadar).setOnClickListener { radar ->
+            val now = android.os.SystemClock.elapsedRealtime()
+            radarTapCount = if (now - lastRadarTap < 600) radarTapCount + 1 else 1
+            lastRadarTap = now
+            radar.animate().cancel()
+            radar.scaleX = 0.96f
+            radar.scaleY = 0.96f
+            radar.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+            if (radarTapCount >= 3) {
+                radarTapCount = 0
+                startActivity(Intent(this, PanduanActivity::class.java))
+            }
+        }
         handleIncomingCallIntent(intent)
         if (intent?.action == MonitorService.ACTION_SHOW_CALL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
@@ -1431,6 +1446,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private inner class MotionDemoBridge {
+        @JavascriptInterface fun openPanduan() { runOnUiThread { startActivity(Intent(this@MainActivity, PanduanActivity::class.java)) } }
         @JavascriptInterface fun uiReady() { runOnUiThread { syncMotionDemoPreferences() } }
         @JavascriptInterface fun getHistory(): String = latestHistoryPayload
         @JavascriptInterface fun getDiscoveredDevices(): String = latestDiscoveredDevicesPayload
