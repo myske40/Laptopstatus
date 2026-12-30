@@ -17,6 +17,7 @@ import pystray
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
+VERSION = "0.1.1"
 APP_DIR = Path.home() / ".config" / "laptopstatus"
 CERT = APP_DIR / "host.crt"
 TOKEN = APP_DIR / "pairing-token"
@@ -29,7 +30,7 @@ def info_dialog() -> None:
     addresses = sorted({item[4][0] for item in socket.getaddrinfo(platform.node(), None, type=socket.SOCK_STREAM)
                         if ":" not in item[4][0] and not item[4][0].startswith("127.")})
     text = (
-        "LaptopStatus untuk Linux sedang berjalan.\n\n"
+        f"LaptopStatus Linux v{VERSION} sedang berjalan.\n\n"
         f"Laptop: {platform.node()}\nAlamat IPv4: {', '.join(addresses) or 'lihat alamat IP di pengaturan jaringan'}\nPort: 8765\n\n"
         f"Token pairing:\n{TOKEN.read_text().strip()}\n\n"
         f"Fingerprint TLS:\n{fingerprint}\n\n"
@@ -58,7 +59,7 @@ def main() -> None:
         server.wait(timeout=15)
         _icon.stop()
 
-    icon = pystray.Icon("laptopstatus", make_icon(), "LaptopStatus Linux", menu=pystray.Menu(
+    icon = pystray.Icon("laptopstatus", make_icon(), f"LaptopStatus Linux v{VERSION}", menu=pystray.Menu(
         pystray.MenuItem("Sambungkan Android…", lambda _icon, _item: threading.Thread(target=info_dialog, daemon=True).start()),
         pystray.MenuItem("Keluar", stop),
     ))

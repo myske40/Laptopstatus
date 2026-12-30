@@ -1,4 +1,4 @@
-# LaptopStatus Linux
+# LaptopStatus Linux 0.1.1
 
 Host LaptopStatus untuk laptop Linux. Aplikasi berjalan sebagai ikon tray dan menyediakan API TLS yang dapat dipasangkan secara manual dari aplikasi Android.
 
@@ -54,6 +54,11 @@ Jalankan `bash install.sh`. Installer menambahkan LaptopStatus ke menu aplikasi 
 Pilih **Sambungkan Android…** pada menu ikon tray. Di Android, masukkan alamat IP laptop pada jaringan lokal, token pairing, dan fingerprint TLS yang ditampilkan. Terminal di Android meminta password terminal yang juga ditampilkan pada panel koneksi.
 
 Server hanya menerima perangkat dengan alamat loopback, LAN privat, atau Tailscale. Jika firewall aktif, izinkan koneksi masuk TCP port `8765` hanya dari jaringan privat/lokal. Server memakai TLS, membatasi percobaan autentikasi, permintaan serentak, ukuran body, jumlah sesi terminal, dan usia sesi.
+
+### Pemecahan masalah koneksi Wi-Fi
+
+- Android mencoba alamat Wi-Fi laptop yang baru ditemukan sebelum rute Cloudflare atau Tailscale yang tersimpan. Pastikan kedua perangkat berada di jaringan lokal yang sama.
+- Penemuan laptop dan koneksi API memakai jalur berbeda: penemuan memakai UDP, sedangkan API memakai TCP `8765`. Jika laptop ditemukan tetapi koneksi gagal, izinkan TCP `8765` dari subnet lokal pada firewall distro. Jangan membuka port tersebut ke seluruh internet.
 
 Token pairing dan password terminal memberi akses ke API laptop. Simpan dan gunakan hanya pada ponsel milikmu. Berkas kredensial dibatasi hanya untuk akun Linux yang memasangnya; kredensial tidak dicetak ke log.
 

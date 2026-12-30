@@ -2992,7 +2992,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun chooseReachableLaptopAddress(laptop: DiscoveredLaptop): String {
-        val candidates = (laptop.addresses + laptop.address)
+        // A fresh LAN discovery is stronger evidence than remembered QR/Tailscale
+        // routes. Try its current IP first so a stale public hostname cannot
+        // fail DNS before the reachable local route is attempted.
+        val candidates = (listOf(laptop.address) + laptop.addresses)
             .map { it.trim() }
             .filter(String::isNotBlank)
             .distinctBy { it.trimEnd('/').lowercase(Locale.ROOT) }

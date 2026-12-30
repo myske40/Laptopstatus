@@ -1314,7 +1314,7 @@ internal sealed class SetupForm : Form
                 "$tailscaleRule = 'LaptopStatus Tailscale remote'\n" +
                 "Get-NetFirewallRule -DisplayName $lanRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue\n" +
                 "Get-NetFirewallRule -DisplayName $tailscaleRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue\n" +
-                "New-NetFirewallRule -DisplayName $lanRule -Direction Inbound -Action Allow -Program $args[0] -Protocol TCP -LocalPort 8765,8767 -RemoteAddress LocalSubnet -Profile Private,Domain | Out-Null\n" +
+                "New-NetFirewallRule -DisplayName $lanRule -Direction Inbound -Action Allow -Program $args[0] -Protocol TCP -LocalPort 8765,8767 -RemoteAddress LocalSubnet -Profile Private,Domain,Public | Out-Null\n" +
                 "New-NetFirewallRule -DisplayName $tailscaleRule -Direction Inbound -Action Allow -Program $args[0] -Protocol TCP -LocalPort 8765,8767 -RemoteAddress '100.64.0.0/10' -Profile Any | Out-Null\n",
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             var startInfo = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))

@@ -17,6 +17,23 @@ Rilis lintas Android dan Windows: Android 1.18.27, aplikasi Windows 2.11.67, dan
 - Sumber lengkap pada tag `v1.18.27`.
 # Changelog
 
+## v1.18.30 — 2026-12-31
+
+Rilis perbaikan koneksi Wi-Fi lokal untuk Android, Windows, dan Linux. Android 1.18.29, Windows dan installer 2.11.70, Linux host 0.1.1.
+
+### Diperbaiki
+
+- Android mendahulukan alamat IP Wi-Fi dari discovery terbaru daripada hostname Cloudflare atau rute lama yang tersimpan, sehingga error DNS pada hostname lama tidak menggagalkan koneksi lokal.
+- Aturan firewall installer Windows mengizinkan koneksi TCP LaptopStatus dari subnet lokal saat profil jaringan Windows berstatus Publik, Privat, atau Domain. Aturan tetap dibatasi ke LocalSubnet.
+- README Linux menjelaskan bahwa discovery UDP dan API TCP `8765` adalah jalur terpisah, serta cara membatasi izin firewall ke subnet lokal.
+
+### Versi dan berkas rilis
+
+- Android: 1.18.29 (version code 77).
+- Windows dan installer: 2.11.70.
+- Linux host: 0.1.1.
+- Paket rilis mencakup APK Android, installer dan aplikasi Windows portable, serta source Linux ZIP/TAR.GZ.
+
 ## v1.18.29 — 2026-12-11
 
 Rilis perbaikan installer Tailscale di Windows. Android 1.18.28 dan Linux 0.1.0 tidak berubah.
