@@ -1,0 +1,4 @@
+release-assets/v1.18.31/*.tar.gz filter=lfs diff=lfs merge=lfs -text
+release-assets/v1.18.31/*.apk filter=lfs diff=lfs merge=lfs -text
+release-assets/v1.18.31/*.exe filter=lfs diff=lfs merge=lfs -text
+release-assets/v1.18.31/*.zip filter=lfs diff=lfs merge=lfs -text
