@@ -17,7 +17,7 @@ Rilis lintas Android dan Windows: Android 1.18.27, aplikasi Windows 2.11.67, dan
 - Sumber lengkap pada tag `v1.18.27`.
 # Changelog
 
-## v1.18.35 — 2026-12-31
+## v1.18.32 — 2026-12-31
 
 Rilis Windows 2.11.78 dan Android 1.18.35. Linux host 0.1.1 tidak dibangun ulang.
 
