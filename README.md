@@ -10,9 +10,9 @@
 
 ## Bahasa Indonesia
 
-## Yang baru di v1.18.35
+## Yang baru di v1.18.32
 
-Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (belum dibangun ulang) · [Halaman rilis](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.35)
+Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (belum dibangun ulang) · [Halaman rilis](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.32)
 
 ### Fitur dan perbaikan
 
@@ -34,7 +34,7 @@ Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (belum dibangun ul
 - Pesan dari sistem operasi dan komponen pihak ketiga dapat mengikuti bahasa sistem.
 - Pesan yang diketik pengguna tidak diterjemahkan.
 - Font, arah tulisan Arab, dan skala layar dapat memengaruhi tata letak. Dialog panjang masih perlu diperiksa.
-- Kode sumber versi 1.18.35 belum ada di repositori ini.
+- Kode sumber build ini belum ada di repositori ini.
 
 ---
 
@@ -96,7 +96,7 @@ Unduh versi terbaru di halaman **Releases**:
 
 **https://github.com/myske40/Laptopstatus/releases/latest**
 
-Build terbaru ada di rilis [**v1.18.35**](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.35): Android **1.18.35**, aplikasi dan installer Windows **2.11.78**. Linux host tetap **0.1.1**. Rincian perubahan ada di [CHANGELOG.md](CHANGELOG.md). Installer Windows bernama `LaptopStatus-Windows-Installer-2.11.78.exe`.
+Build terbaru ada di rilis [**v1.18.32**](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.32): Android **1.18.35**, aplikasi dan installer Windows **2.11.78**. Linux host tetap **0.1.1**. Rincian perubahan ada di [CHANGELOG.md](CHANGELOG.md). Installer Windows bernama `LaptopStatus-Windows-Installer-2.11.78.exe`.
 
 | Berkas | Keterangan |
 |---|---|
@@ -295,9 +295,9 @@ Ini ringkasan alur pengembangan, bukan salinan kata demi kata dari percakapan:
 
 ## English
 
-## New in v1.18.35
+## New in v1.18.32
 
-Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (not rebuilt) · [Release page](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.35)
+Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (not rebuilt) · [Release page](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.32)
 
 ### Features and fixes
 
@@ -319,7 +319,7 @@ Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (not rebuilt) · [
 - Messages from the operating system and third-party components may follow the system language.
 - Messages typed by users are not translated.
 - Fonts, Arabic text direction, and screen scaling can affect layout. Long dialogs still need checking.
-- The source code for 1.18.35 is not in this repository yet.
+- The source code for this build is not in this repository yet.
 
 ---
 
@@ -377,7 +377,7 @@ Get the latest version from the **Releases** page:
 
 **https://github.com/myske40/Laptopstatus/releases/latest**
 
-The newest build is release [**v1.18.35**](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.35): Android **1.18.35** and Windows app/installer **2.11.78**. The Linux host stays at **0.1.1**. See [CHANGELOG.md](CHANGELOG.md) for changes.
+The newest build is release [**v1.18.32**](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.32): Android **1.18.35** and Windows app/installer **2.11.78**. The Linux host stays at **0.1.1**. See [CHANGELOG.md](CHANGELOG.md) for changes.
 
 | File | Description |
 |---|---|
