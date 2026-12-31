@@ -2,8 +2,6 @@
 
 ![LaptopStatus — kendali laptop dari Android](assets/laptopstatus-banner.svg)
 
-![LaptopStatus 1.18.29 — perbaikan installer Tailscale](assets/laptopstatus-release-v1.18.29.svg)
-
 ![LaptopStatus — 100% AI-generated, dibuat dengan bantuan AI](assets/laptopstatus-ai-banner.svg)
 
 **Bahasa Indonesia** | [English](#english)
@@ -11,6 +9,35 @@
 ---
 
 ## Bahasa Indonesia
+
+## Yang baru di v1.18.35
+
+Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (belum dibangun ulang) · [Halaman rilis](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.35)
+
+### Fitur dan perbaikan
+
+- Bahasa antarmuka: Indonesia, Inggris, Jepang, dan Arab.
+- Menu, tooltip, dan notifikasi tray Windows mengikuti bahasa pilihan, termasuk pengingat istirahat dan jadwal daya.
+- Judul dan isi notifikasi tray Windows untuk pengingat dan jadwal diperbaiki.
+- Teks popup membungkus lebih rapi, dan ukuran tulisan pembuat di sidebar disesuaikan.
+- Splash Android mengikuti bahasa pilihan, dan huruf Arab tetap tersambung.
+- Ikon kecerahan memakai SVG dari demo kontrol.
+- Nama pembuat diseragamkan sesuai bahasa.
+
+### Kendala yang diketahui
+
+- Beberapa pesan yang jarang muncul mungkin belum diterjemahkan dan masih berbahasa Indonesia.
+- Semua dialog belum diuji pada perangkat fisik dalam setiap bahasa.
+
+### Keterbatasan
+
+- Pesan dari sistem operasi dan komponen pihak ketiga dapat mengikuti bahasa sistem.
+- Pesan yang diketik pengguna tidak diterjemahkan.
+- Font, arah tulisan Arab, dan skala layar dapat memengaruhi tata letak. Dialog panjang masih perlu diperiksa.
+- Kode sumber versi 1.18.35 belum ada di repositori ini.
+
+---
+
 
 LaptopStatus membantu memantau dan mengendalikan laptop Windows atau Linux dari ponsel Android. Proyek ini menyediakan aplikasi Android, aplikasi Windows, dan host Linux tahap awal:
 
@@ -267,6 +294,35 @@ Ini ringkasan alur pengembangan, bukan salinan kata demi kata dari percakapan:
 <a id="english"></a>
 
 ## English
+
+## New in v1.18.35
+
+Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (not rebuilt) · [Release page](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.35)
+
+### Features and fixes
+
+- Interface languages: Indonesian, English, Japanese, and Arabic.
+- Windows tray menus, tooltips, and notifications follow the selected language, including break reminders and power schedules.
+- Fixed the titles and text of reminder and schedule tray notifications.
+- Better popup text wrapping and adjusted creator text size in the sidebar.
+- The Android splash follows the selected language and keeps Arabic letters joined.
+- The brightness icon uses the SVG from the control demo.
+- The creator name is consistent for each language.
+
+### Known issues
+
+- Some rare messages may not be translated yet and still appear in Indonesian.
+- Not every dialog has been tested on physical devices in every language.
+
+### Limitations
+
+- Messages from the operating system and third-party components may follow the system language.
+- Messages typed by users are not translated.
+- Fonts, Arabic text direction, and screen scaling can affect layout. Long dialogs still need checking.
+- The source code for 1.18.35 is not in this repository yet.
+
+---
+
 
 LaptopStatus helps you monitor and control a Windows or Linux laptop from an Android phone. The project includes an Android app, a Windows app, and an early Linux host:
 
