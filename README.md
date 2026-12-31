@@ -258,11 +258,11 @@ Tabel berikut merangkum nomor versi yang dapat ditemukan dari metadata source, s
 
 | Platform | Versi yang tercatat dari awal sampai terbaru | Status berdasarkan bukti yang tersedia |
 |---|---|---|
-| Android | `1.18.1`–`1.18.3`, `1.18.10`, `1.18.12`–`1.18.15`, `1.18.18`–`1.18.19`, `1.18.22`, `1.18.24`, `1.18.28`–`1.18.29` | Build lama memiliki beberapa rentang yang tidak tercatat pada aset rilis; versi terbaru `1.18.29` memperbaiki prioritas rute Wi-Fi dan menampilkan versi build di Tentang aplikasi. |
-| Windows | `2.11.13`–`2.11.15`, `2.11.20`–`2.11.23`, `2.11.26`, `2.11.30`–`2.11.31`, `2.11.38`, `2.11.40`, `2.11.60`–`2.11.70` | Versi terbaru `2.11.70` memperbarui aturan firewall installer untuk TCP `8765`/`8767` dari subnet lokal pada profil jaringan Publik, Privat, dan Domain. |
+| Android | `1.18.1`–`1.18.3`, `1.18.10`, `1.18.12`–`1.18.15`, `1.18.18`–`1.18.19`, `1.18.22`, `1.18.24`, `1.18.28`–`1.18.30`, `1.18.35` | Build `1.18.35` menyesuaikan splash dengan bahasa pilihan dan menjaga huruf Arab tetap tersambung. |
+| Windows | `2.11.13`–`2.11.15`, `2.11.20`–`2.11.23`, `2.11.26`, `2.11.30`–`2.11.31`, `2.11.38`, `2.11.40`, `2.11.60`–`2.11.71`, `2.11.78` | Build `2.11.78` menerjemahkan menu, tooltip, dan notifikasi tray sesuai bahasa pilihan. |
 | Linux host | `0.1.0`–`0.1.1` | `0.1.1` menampilkan versi di tray dan dokumentasi koneksi firewall lokal diperbarui. |
 
-Versi source saat ini: Android `1.18.29` (version code `77`), Windows dan installer `2.11.70`, serta Linux `0.1.1`.
+Build terbaru: Android `1.18.35`, Windows dan installer `2.11.78`. Kode sumber di branch `main` masih Android `1.18.28` (version code `76`) dan Windows `2.11.69`. Linux tetap `0.1.1`.
 
 Untuk installer, skrip build lama menyebut versi `2.12.4`–`2.12.6`, sedangkan changelog/aset rilis kemudian memakai rangkaian `2.13.1`–`2.13.28`, lalu `2.11.60`–`2.11.64`. Ini menunjukkan nomor installer pernah mengikuti pola yang berbeda dan kemudian disamakan dengan versi Windows; nomor dalam skrip lama sendiri tidak membuktikan publikasi.
 
@@ -537,11 +537,11 @@ This table summarizes platform version numbers found in source metadata, build s
 
 | Platform | Recorded versions from earliest to latest | Status based on available evidence |
 |---|---|---|
-| Android | `1.18.1`–`1.18.3`, `1.18.10`, `1.18.12`–`1.18.15`, `1.18.18`–`1.18.19`, `1.18.22`, `1.18.24`, `1.18.28`–`1.18.29` | Latest `1.18.29` prioritizes fresh Wi-Fi routes and displays the current version in About. |
-| Windows | `2.11.13`–`2.11.15`, `2.11.20`–`2.11.23`, `2.11.26`, `2.11.30`–`2.11.31`, `2.11.38`, `2.11.40`, `2.11.60`–`2.11.70` | Latest `2.11.70` updates the firewall installer rule for LaptopStatus TCP ports on Public, Private, and Domain profiles, limited to the local subnet. |
+| Android | `1.18.1`–`1.18.3`, `1.18.10`, `1.18.12`–`1.18.15`, `1.18.18`–`1.18.19`, `1.18.22`, `1.18.24`, `1.18.28`–`1.18.30`, `1.18.35` | Build `1.18.35` follows the selected language on the splash screen and keeps Arabic letters joined. |
+| Windows | `2.11.13`–`2.11.15`, `2.11.20`–`2.11.23`, `2.11.26`, `2.11.30`–`2.11.31`, `2.11.38`, `2.11.40`, `2.11.60`–`2.11.71`, `2.11.78` | Build `2.11.78` translates tray menus, tooltips, and notifications into the selected language. |
 | Linux host | `0.1.0`–`0.1.1` | `0.1.1` displays its version in the tray and updates local firewall troubleshooting guidance. |
 
-Current source versions: Android `1.18.29` (version code `77`), Windows and installer `2.11.70`, and Linux `0.1.1`.
+Latest build: Android `1.18.35`, Windows and installer `2.11.78`. The source on `main` is still Android `1.18.28` (version code `76`) and Windows `2.11.69`. Linux stays at `0.1.1`.
 
 Older build scripts mention installer versions `2.12.4`–`2.12.6`; later changelogs/release assets use `2.13.1`–`2.13.28`, followed by `2.11.60`–`2.11.64`. This shows the installer once used a different version sequence that later aligned with Windows; the old script labels alone do not prove publication.
 
