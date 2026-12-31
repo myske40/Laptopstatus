@@ -12,29 +12,33 @@
 
 ## Yang baru di v1.18.32
 
-Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (belum dibangun ulang) · [Halaman rilis](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.32)
+Rilis ini berisi aplikasi Windows versi **2.11.78** dan aplikasi Android versi **1.18.35**. Angka `v1.18.32` adalah nomor rilis, sedangkan dua angka tadi adalah nomor versi aplikasinya, jadi wajar kalau berbeda. Host Linux tetap versi **0.1.1** dan tidak dibuat ulang. Semua berkas bisa diunduh di [halaman rilis](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.32).
 
-### Fitur dan perbaikan
+### Apa saja yang berubah
 
-- Bahasa antarmuka: Indonesia, Inggris, Jepang, dan Arab.
-- Menu, tooltip, dan notifikasi tray Windows mengikuti bahasa pilihan, termasuk pengingat istirahat dan jadwal daya.
-- Judul dan isi notifikasi tray Windows untuk pengingat dan jadwal diperbaiki.
-- Teks popup membungkus lebih rapi, dan ukuran tulisan pembuat di sidebar disesuaikan.
-- Splash Android mengikuti bahasa pilihan, dan huruf Arab tetap tersambung.
-- Ikon kecerahan memakai SVG dari demo kontrol.
-- Nama pembuat diseragamkan sesuai bahasa.
+- **Empat bahasa.** Tampilan aplikasi tersedia dalam bahasa Indonesia, Inggris, Jepang, dan Arab.
+- **Tray Windows ikut bahasa pilihan.** Tray adalah ikon kecil di pojok kanan bawah layar, dekat jam. Menunya, keterangan yang muncul saat kursor diarahkan ke ikon, dan notifikasinya sekarang mengikuti bahasa yang kamu pilih. Menu dan keterangan itu juga diperbarui ketika bahasa diganti.
+- **Pengingat dan jadwal diperbaiki.** Judul dan isi notifikasi pengingat istirahat serta jadwal daya (misalnya jadwal mematikan laptop) sudah dibenahi, dan terjemahan untuk pesan jadwal serta penundaan pengingat ditambahkan.
+- **Teks popup lebih rapi.** Kalimat panjang di jendela kecil yang muncul (popup) sekarang turun ke baris berikutnya dengan lebih baik. Ukuran tulisan nama pembuat di bilah samping juga disesuaikan.
+- **Layar pembuka Android.** Animasi saat aplikasi dibuka mengikuti bahasa pilihan. Untuk bahasa Arab, huruf-hurufnya tetap tersambung sebagaimana mestinya.
+- **Ikon kecerahan** memakai gambar baru yang sama dengan yang ada di demo kontrol.
+- **Nama pembuat** ditulis seragam sesuai bahasa yang dipakai.
 
-### Kendala yang diketahui
+### Keterbatasan dan kendala
 
-- Beberapa pesan yang jarang muncul mungkin belum diterjemahkan dan masih berbahasa Indonesia.
-- Semua dialog belum diuji pada perangkat fisik dalam setiap bahasa.
+Bagian ini sengaja dijelaskan lengkap supaya kamu tahu apa yang bisa terjadi sebelum memakainya.
 
-### Keterbatasan
+1. **Sebagian pesan masih bisa berbahasa lain.** Pesan atau pesan kesalahan yang berasal dari Windows, Android, atau komponen buatan pihak lain dapat mengikuti bahasa perangkatmu, bukan bahasa yang kamu pilih di LaptopStatus. Pesan itu dibuat di luar aplikasi, sehingga aplikasi tidak bisa menerjemahkannya.
+2. **Tulisanmu sendiri tidak diterjemahkan.** Pesan khusus yang kamu ketik akan tampil persis seperti yang kamu tulis. Ini disengaja agar maksudnya tidak berubah.
+3. **Terjemahan belum tentu lengkap.** Pesan yang isinya berubah-ubah memerlukan contoh kalimat terjemahan tersendiri. Beberapa pesan yang jarang muncul mungkin masih tampil dalam bahasa Indonesia, walaupun kamu memilih bahasa lain.
+4. **Tampilan bisa bergeser.** Panjang kalimat tiap bahasa berbeda. Jenis huruf, pengaturan ukuran tampilan layar, dan arah tulisan Arab (dari kanan ke kiri) juga berpengaruh. Akibatnya, ada kemungkinan teks terlihat terpotong atau kurang rapi, terutama pada jendela dengan tulisan panjang.
+5. **Pengujian belum menyeluruh.** Aplikasi Windows dan Android sudah berhasil dibuat (build), tetapi belum semua jendela dicoba pada perangkat sungguhan dalam semua bahasa. Berhasil dibuat tidak sama dengan sudah teruji seluruhnya.
+6. **Linux belum diperbarui.** Perubahan di atas tidak ada pada host Linux, yang masih versi 0.1.1.
+7. **Kode sumber belum disertakan.** Kode untuk build ini belum ada di repositori. Karena itu, berkas "Source code (zip)" dan "Source code (tar.gz)" di halaman rilis berisi kode versi lama.
 
-- Pesan dari sistem operasi dan komponen pihak ketiga dapat mengikuti bahasa sistem.
-- Pesan yang diketik pengguna tidak diterjemahkan.
-- Font, arah tulisan Arab, dan skala layar dapat memengaruhi tata letak. Dialog panjang masih perlu diperiksa.
-- Kode sumber build ini belum ada di repositori ini.
+### Permohonan maaf
+
+Kami minta maaf kepada kamu yang membaca dan memakai LaptopStatus. Maaf kalau masih ada terjemahan yang terlewat, tampilan yang kurang rapi, atau bagian yang belum sempat diuji. Maaf juga kalau hal itu membuatmu bingung atau kerepotan. Kalau menemukan masalah, silakan laporkan lewat [halaman Issues](https://github.com/Myske40/LaptopStatus/issues), sertakan tangkapan layar, bahasa yang dipakai, dan jenis perangkatmu. Terima kasih sudah mencoba dan bersabar.
 
 ---
 
@@ -297,29 +301,33 @@ Ini ringkasan alur pengembangan, bukan salinan kata demi kata dari percakapan:
 
 ## New in v1.18.32
 
-Windows **2.11.78** · Android **1.18.35** · Linux **0.1.1** (not rebuilt) · [Release page](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.32)
+This release contains Windows app version **2.11.78** and Android app version **1.18.35**. `v1.18.32` is the release number, while the other two are app version numbers, so it is normal for them to differ. The Linux host stays at version **0.1.1** and was not rebuilt. You can download every file from the [release page](https://github.com/Myske40/LaptopStatus/releases/tag/v1.18.32).
 
-### Features and fixes
+### What changed
 
-- Interface languages: Indonesian, English, Japanese, and Arabic.
-- Windows tray menus, tooltips, and notifications follow the selected language, including break reminders and power schedules.
-- Fixed the titles and text of reminder and schedule tray notifications.
-- Better popup text wrapping and adjusted creator text size in the sidebar.
-- The Android splash follows the selected language and keeps Arabic letters joined.
-- The brightness icon uses the SVG from the control demo.
-- The creator name is consistent for each language.
+- **Four languages.** The app is available in Indonesian, English, Japanese, and Arabic.
+- **The Windows tray follows your language.** The tray is the group of small icons near the clock. The menu, the hint shown when you point at the icon, and the notifications now use the language you choose. The menu and hint also update when you change the language.
+- **Reminders and schedules are fixed.** The titles and text of break reminders and power schedule notifications (for example, a scheduled shutdown) have been corrected. Translations for schedule and reminder delay messages have been added.
+- **Neater popup text.** Long sentences in small pop-up windows now wrap onto the next line better. The size of the creator's name in the sidebar was also adjusted.
+- **Android opening screen.** The animation shown when the app opens follows your language. In Arabic, the letters stay joined as they should.
+- **The brightness icon** uses a new image, the same one as in the control demo.
+- **The creator's name** is written consistently for each language.
 
-### Known issues
+### Limitations and known issues
 
-- Some rare messages may not be translated yet and still appear in Indonesian.
-- Not every dialog has been tested on physical devices in every language.
+We explain these in full so you know what to expect before using the app.
 
-### Limitations
+1. **Some messages may appear in another language.** Messages and errors from Windows, Android, or third-party components may use your device's language instead of the one you chose in LaptopStatus. They are created outside the app, so the app cannot translate them.
+2. **Your own text is not translated.** A custom message that you type appears exactly as you wrote it. This is on purpose, so its meaning does not change.
+3. **Translation may be incomplete.** Messages whose content changes need their own translation template. Some rare messages may still appear in Indonesian even if you chose another language.
+4. **The layout may shift.** Sentences have different lengths in each language. Fonts, screen scaling, and right-to-left Arabic text also have an effect. Text may look cut off or untidy, especially in windows with long text.
+5. **Testing is not complete.** The Windows and Android apps were built successfully, but not every window has been tried on real devices in every language. A successful build does not mean everything has been tested.
+6. **Linux was not updated.** The changes above are not in the Linux host, which is still version 0.1.1.
+7. **Source code is not included.** The code for this build is not in the repository yet. So the "Source code (zip)" and "Source code (tar.gz)" files on the release page contain older code.
 
-- Messages from the operating system and third-party components may follow the system language.
-- Messages typed by users are not translated.
-- Fonts, Arabic text direction, and screen scaling can affect layout. Long dialogs still need checking.
-- The source code for this build is not in this repository yet.
+### Our apology
+
+We are sorry to everyone who reads this and uses LaptopStatus. We apologise for any missing translation, untidy screen, or part we have not tested yet, and for any confusion or trouble this causes you. If you find a problem, please report it on the [Issues page](https://github.com/Myske40/LaptopStatus/issues) with a screenshot, the language you use, and your device type. Thank you for trying the app and for your patience.
 
 ---
 
