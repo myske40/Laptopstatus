@@ -17,6 +17,24 @@ Rilis lintas Android dan Windows: Android 1.18.27, aplikasi Windows 2.11.67, dan
 - Sumber lengkap pada tag `v1.18.27`.
 # Changelog
 
+## v1.18.31 — 2026-12-31
+
+Rilis Windows 2.11.71 dan Android 1.18.30 dengan aksi RAM jarak jauh dan rincian memori yang diperbarui. Linux host tetap 0.1.1.
+
+- Aksi RAM dari Android meminta password kendali layar LaptopStatus.
+- Windows memverifikasi password itu sebelum menjalankan aksi RAM; permintaan tanpa password valid ditolak.
+- Halaman Statistik Windows dan halaman Memori Android menampilkan in use (compressed), tersedia, committed, cache, paged pool, dan non-paged pool dari data RAM Windows.
+- UI Android berbasis HTML menampilkan data RAM langsung, mempertahankan bar komposisi Aplikasi/Cache/Pool, dan memperbarui bacaan lagi setelah aksi pembersihan memori.
+- Versi Android di layar Tentang dan versi aplikasi diperbarui.
+
+Catatan: aksi yang memerlukan hak administrator tetap memerlukan proses Windows yang sudah berjalan elevated. Password kendali layar mengotorisasi permintaan LaptopStatus dan tidak menggantikan izin administrator Windows.
+
+### Berkas rilis
+
+- `LaptopStatus-Android-1.18.30.apk`
+- `LaptopStatus-Setup-2.11.71.exe` dan `LaptopStatus-Windows-2.11.71-Portable.zip`
+- Linux host 0.1.1: installer dan source ZIP/TAR.GZ.
+
 ## v1.18.30 — 2026-12-31
 
 Rilis perbaikan koneksi Wi-Fi lokal untuk Android, Windows, dan Linux. Android 1.18.29, Windows dan installer 2.11.70, Linux host 0.1.1.

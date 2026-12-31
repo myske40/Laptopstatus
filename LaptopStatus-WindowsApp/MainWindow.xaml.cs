@@ -1522,6 +1522,11 @@ namespace LaptopStatus
 
         private async void SaveScreenAccess_Click(object sender, RoutedEventArgs e)
         {
+            // Typing a new secret is an explicit request to enable password access.
+            // Without this, the unchecked toggle took the disable branch and ignored it.
+            if (!string.IsNullOrWhiteSpace(ScreenAccessPasswordBox.Password))
+                UnattendedAccessToggle.IsChecked = true;
+
             if (UnattendedAccessToggle.IsChecked != true)
             {
                 SaveScreenAccessButton.IsEnabled = false;
@@ -3859,6 +3864,7 @@ namespace LaptopStatus
                         static ulong Bytes(ulong pages, ulong pageSize) => checked(pages * pageSize);
                         var total = Bytes(info.PhysicalTotal, info.PageSize);
                         var available = Bytes(info.PhysicalAvailable, info.PageSize);
+                        var compressed = ReadCompressedMemoryBytes();
                         ulong processWorkingSet = 0;
                         foreach (var process in Process.GetProcesses())
                         {
@@ -3873,6 +3879,7 @@ namespace LaptopStatus
                             usedBytes = total > available ? total - available : 0,
                             availableBytes = available,
                             systemCacheBytes = Bytes(info.SystemCache, info.PageSize),
+                            compressedBytes = compressed,
                             committedBytes = Bytes(info.CommitTotal, info.PageSize),
                             commitLimitBytes = Bytes(info.CommitLimit, info.PageSize),
                             pagedPoolBytes = Bytes(info.KernelPaged, info.PageSize),
@@ -3896,6 +3903,7 @@ namespace LaptopStatus
                 usedBytes = memoryAvailable && memory.TotalPhysical > memory.AvailablePhysical ? memory.TotalPhysical - memory.AvailablePhysical : 0UL,
                 availableBytes = memoryAvailable ? memory.AvailablePhysical : 0UL,
                 systemCacheBytes = 0UL,
+                compressedBytes = 0UL,
                 committedBytes = memoryAvailable && memory.TotalPageFile > memory.AvailablePageFile ? memory.TotalPageFile - memory.AvailablePageFile : 0UL,
                 commitLimitBytes = memoryAvailable ? memory.TotalPageFile : 0UL,
                 pagedPoolBytes = 0UL,
@@ -3903,6 +3911,16 @@ namespace LaptopStatus
                 processWorkingSetBytes = 0UL,
                 processCount
             };
+        }
+
+        private static ulong ReadCompressedMemoryBytes()
+        {
+            try
+            {
+                using var counter = new PerformanceCounter("Memory", "Compressed Page Size", readOnly: true);
+                return (ulong)Math.Max(0, counter.NextValue());
+            }
+            catch { return 0; }
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -3960,7 +3978,10 @@ namespace LaptopStatus
                 var percent = total == 0 ? 0 : Math.Clamp(used * 100d / total, 0, 100);
                 MemoryUsageBar.Value = percent;
                 MemorySummaryText.Text = $"RAM fisik: {FormatBytes(used)} digunakan dari {FormatBytes(total)} ({percent:F0}%). Tersedia {FormatBytes(available)}.";
-                MemoryBreakdownText.Text = $"Cache sistem: {FormatBytes(json.GetProperty("systemCacheBytes").GetUInt64())}   •   Commit: {FormatBytes(json.GetProperty("committedBytes").GetUInt64())} / {FormatBytes(json.GetProperty("commitLimitBytes").GetUInt64())}\nPool kernel paged: {FormatBytes(json.GetProperty("pagedPoolBytes").GetUInt64())}   •   non-paged: {FormatBytes(json.GetProperty("nonPagedPoolBytes").GetUInt64())}\nTotal working set proses: {FormatBytes(json.GetProperty("processWorkingSetBytes").GetUInt64())} (dapat menghitung halaman bersama lebih dari sekali).";
+                var compressed = json.GetProperty("compressedBytes").GetUInt64();
+                MemoryBreakdownText.Text = $"Terpakai termasuk compressed: {FormatBytes(used)} dari {FormatBytes(total)}\nCommitted: {FormatBytes(json.GetProperty("committedBytes").GetUInt64())} / {FormatBytes(json.GetProperty("commitLimitBytes").GetUInt64())}   •   Cache: {FormatBytes(json.GetProperty("systemCacheBytes").GetUInt64())}\nCompressed: {(compressed == 0 ? "tidak tersedia" : FormatBytes(compressed))}   •   Pool paged: {FormatBytes(json.GetProperty("pagedPoolBytes").GetUInt64())}   •   nonpaged: {FormatBytes(json.GetProperty("nonPagedPoolBytes").GetUInt64())}";
+                if (_claudeWebViewReady)
+                    _ = Dispatcher.BeginInvoke(new Action(() => _ = ClaudeWebView.CoreWebView2.ExecuteScriptAsync($"window.laptopStatusSetMemory({json.GetRawText()});")));
             }
             catch (Exception ex) { MemorySummaryText.Text = $"Data memori tidak dapat dibaca: {ex.Message}"; }
         }
@@ -5097,7 +5118,12 @@ namespace LaptopStatus
                 }
                 else if (secure && method == "POST" && path.StartsWith("/api/memory/action?", StringComparison.Ordinal))
                 {
-                    try
+                    if (!_screenPasswordAccessEnabled || !VerifyScreenAccessPassword(screenPassword))
+                    {
+                        status = 403;
+                        responseBytes = JsonSerializer.SerializeToUtf8Bytes(new { error = "screen_password_required", message = "Masukkan password kendali layar LaptopStatus yang aktif untuk mengizinkan aksi RAM jarak jauh." });
+                    }
+                    else try
                     {
                         var action = QueryValue(path, "action");
                         var message = await PrivilegedActionRunner.ExecuteRamMapActionAsync(action);

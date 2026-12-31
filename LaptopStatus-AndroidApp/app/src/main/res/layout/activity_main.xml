@@ -310,6 +310,37 @@
                     android:text="Cache sistem, commit, dan pool kernel akan ditampilkan di sini."
                     android:textColor="@color/text_dim"
                     android:textSize="11sp" />
+                <GridLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:columnCount="2"
+                    android:useDefaultMargins="true">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="10dp">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="IN USE (COMPRESSED)" android:textColor="@color/text_dim" android:textSize="9sp" />
+                        <TextView android:id="@+id/memoryInUseValue" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/text_main" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="10dp">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="TERSEDIA" android:textColor="@color/text_dim" android:textSize="9sp" />
+                        <TextView android:id="@+id/memoryAvailableValue" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/text_main" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="10dp">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="COMMITTED" android:textColor="@color/text_dim" android:textSize="9sp" />
+                        <TextView android:id="@+id/memoryCommittedValue" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/text_main" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="10dp">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="CACHED" android:textColor="@color/text_dim" android:textSize="9sp" />
+                        <TextView android:id="@+id/memoryCachedValue" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/text_main" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="10dp">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PAGED POOL" android:textColor="@color/text_dim" android:textSize="9sp" />
+                        <TextView android:id="@+id/memoryPagedPoolValue" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/text_main" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="10dp">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="NON-PAGED POOL" android:textColor="@color/text_dim" android:textSize="9sp" />
+                        <TextView android:id="@+id/memoryNonPagedPoolValue" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/text_main" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                </GridLayout>
             </LinearLayout>
 
             <LinearLayout

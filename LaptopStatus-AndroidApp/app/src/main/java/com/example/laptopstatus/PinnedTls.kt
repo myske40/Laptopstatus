@@ -22,9 +22,10 @@ object PinnedTls {
         fingerprint: String,
         connectTimeoutMillis: Int = 4000,
         readTimeoutMillis: Int = 5000,
+        extraHeaders: Map<String, String> = emptyMap(),
         block: (HttpsURLConnection) -> T
     ): T {
-        val connection = open(address, port, path, method, key, fingerprint, connectTimeoutMillis, readTimeoutMillis)
+        val connection = open(address, port, path, method, key, fingerprint, connectTimeoutMillis, readTimeoutMillis, extraHeaders)
         return try {
             block(connection)
         } finally {
@@ -57,7 +58,8 @@ object PinnedTls {
         key: String?,
         fingerprint: String,
         connectTimeoutMillis: Int,
-        readTimeoutMillis: Int
+        readTimeoutMillis: Int,
+        extraHeaders: Map<String, String> = emptyMap()
     ): HttpsURLConnection {
         if (address.isBlank()) {
             throw IllegalStateException("Alamat perangkat tidak tersedia.")
@@ -90,6 +92,7 @@ object PinnedTls {
                 readTimeout = readTimeoutMillis
                 requestMethod = method
                 if (!key.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $key")
+                extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
                 setRequestProperty("Cache-Control", "no-store")
             }
         }
@@ -122,6 +125,7 @@ object PinnedTls {
             readTimeout = readTimeoutMillis
             requestMethod = method
             if (!key.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $key")
+            extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
             setRequestProperty("Cache-Control", "no-store")
         }
     }

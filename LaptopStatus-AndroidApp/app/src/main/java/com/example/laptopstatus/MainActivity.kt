@@ -5492,7 +5492,14 @@ class MainActivity : AppCompatActivity() {
                         data.optLong("systemCacheBytes"),
                         data.optLong("pagedPoolBytes") + data.optLong("nonPagedPoolBytes")
                     )
-                    findViewById<TextView>(R.id.memoryBreakdown).text = "Commit ${formatBytes(data.optLong("committedBytes"))} / ${formatBytes(data.optLong("commitLimitBytes"))} • Pool kernel paged ${formatBytes(data.optLong("pagedPoolBytes"))} dan non-paged ${formatBytes(data.optLong("nonPagedPoolBytes"))}."
+                    val compressed = data.optLong("compressedBytes")
+                    findViewById<TextView>(R.id.memoryInUseValue).text = "${formatBytes(used)}${if (compressed > 0) " (${formatBytes(compressed)})" else ""}"
+                    findViewById<TextView>(R.id.memoryAvailableValue).text = formatBytes(available)
+                    findViewById<TextView>(R.id.memoryCommittedValue).text = "${formatBytes(data.optLong("committedBytes"))} / ${formatBytes(data.optLong("commitLimitBytes"))}"
+                    findViewById<TextView>(R.id.memoryCachedValue).text = formatBytes(data.optLong("systemCacheBytes"))
+                    findViewById<TextView>(R.id.memoryPagedPoolValue).text = formatBytes(data.optLong("pagedPoolBytes"))
+                    findViewById<TextView>(R.id.memoryNonPagedPoolValue).text = formatBytes(data.optLong("nonPagedPoolBytes"))
+                    findViewById<TextView>(R.id.memoryBreakdown).text = "Terpakai termasuk compressed: ${formatBytes(used)} dari ${formatBytes(total)}\nCommitted ${formatBytes(data.optLong("committedBytes"))} / ${formatBytes(data.optLong("commitLimitBytes"))} • Cache ${formatBytes(data.optLong("systemCacheBytes"))}\nCompressed ${if (compressed > 0) formatBytes(compressed) else "tidak tersedia"} • Pool paged ${formatBytes(data.optLong("pagedPoolBytes"))} • nonpaged ${formatBytes(data.optLong("nonPagedPoolBytes"))}."
                     publishMotionDemoMemory()
                 }
             } catch (e: Exception) {
@@ -5523,12 +5530,41 @@ class MainActivity : AppCompatActivity() {
             .setItems(labels) { _, selected ->
                 AlertDialog.Builder(this)
                     .setTitle(labels[selected])
-                    .setMessage("Windows dapat memuat ulang halaman memori dan aplikasi lain mungkin terasa lambat sementara. LaptopStatus tidak akan meminta UAC; aksi yang perlu izin administrator akan ditolak Windows.")
+                    .setMessage("Masukkan password kendali layar LaptopStatus untuk mengizinkan aksi ini. Windows dapat meminta hak administrator bila aksi memerlukannya.")
                     .setNegativeButton("Batal", null)
-                    .setPositiveButton("Jalankan") { _, _ -> runRamMapAction(actions[selected]) }
+                    .setPositiveButton("Lanjut") { _, _ -> promptRamMapScreenPassword(actions[selected], labels[selected]) }
                     .show()
             }
             .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun promptRamMapScreenPassword(action: String, label: String) {
+        if (!screenPasswordAccessAvailable) {
+            Toast.makeText(this, "Aktifkan password kendali layar di Pengaturan Windows terlebih dahulu.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val password = EditText(this).apply {
+            hint = "Password kendali layar"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
+            setSingleLine(true)
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), 0)
+            addView(password, LinearLayout.LayoutParams(-1, dp(52)))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Izinkan $label")
+            .setMessage("Verifikasi memakai password kendali layar yang disetel di Windows.")
+            .setView(container)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Izinkan") { _, _ ->
+                val secret = password.text.toString()
+                if (secret.isBlank()) Toast.makeText(this, "Password tidak boleh kosong.", Toast.LENGTH_SHORT).show()
+                else runRamMapAction(action, secret)
+            }
             .show()
     }
 
@@ -5632,14 +5668,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun runRamMapAction(action: String) {
+    private fun runRamMapAction(action: String, screenPassword: String) {
         val status = findViewById<TextView>(R.id.memoryBreakdown)
-        status.text = "Menjalankan aksi memori… Jika Windows meminta izin, setujui UAC di laptop."
+        status.text = "Memverifikasi password kendali layar dan menjalankan aksi memori…"
         dataWorker.execute {
             try {
                 val encodedAction = URLEncoder.encode(action, StandardCharsets.UTF_8.name())
                 val result = PinnedTls.withConnection(address, 8765, "/api/memory/action?action=$encodedAction", "POST", key,
-                    prefs.getString("fingerprint", "").orEmpty(), readTimeoutMillis = 60_000) { connection ->
+                    prefs.getString("fingerprint", "").orEmpty(), readTimeoutMillis = 60_000,
+                    extraHeaders = mapOf("X-LaptopStatus-Screen-Password" to android.util.Base64.encodeToString(screenPassword.toByteArray(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP))) { connection ->
                     val body = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream)
                         ?.bufferedReader()?.use { it.readText() }.orEmpty()
                     val json = if (body.isBlank()) JSONObject() else JSONObject(body)
@@ -5652,6 +5689,7 @@ class MainActivity : AppCompatActivity() {
                     status.text = result
                     Toast.makeText(this, result, Toast.LENGTH_LONG).show()
                     loadMemoryDetails()
+                    main.postDelayed({ if (laptopOnline && !isFinishing && !isDestroyed) loadMemoryDetails() }, 900)
                 }
             } catch (e: Exception) {
                 val message = e.message ?: "Aksi RAMMap gagal."
